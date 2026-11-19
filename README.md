@@ -151,6 +151,31 @@ newer poke.
 All three board views share one filter/search bar (kind, status, focus,
 topic, search), so switching views never resets what you're looking at.
 
+### Planner
+
+Nodes say *what* you work on; the **Planner** says *when*. Break a project
+or study into **tasks** and lay them out on a gantt-style chart measured in
+plain units (0, 1, 2, ... - call them weeks, sprints or days in Settings),
+not calendar dates:
+
+- Tasks in a **row** run one after another; tasks in different rows run in
+  parallel. Group related rows into titled, collapsible **sections**.
+- Drag a task to move it (across rows too), drag its right edge to resize,
+  double-click an empty cell to add one. Unscheduled tasks wait in the
+  side panel until you drag them onto a row.
+- The same project can come back as several tasks ("Release v2.2" now,
+  "Release v2.3" later) without rewiring edges or flipping statuses.
+- The yellow **Now line** marks the current unit; drag it as time passes.
+  Tasks behind it are completed, under it in progress, ahead of it not
+  started (or set statuses by hand with auto status off).
+- Task progress can drive its node: a task in progress makes the node
+  active, finishing all of them marks it done, completing one pokes it,
+  and optionally a node with nothing in progress is paused. Each is a
+  toggle in Settings > Features.
+- A node's detail panel lists its tasks (with **Plan as one task** for a
+  project that is a single piece of work), and the dashboard shows the
+  tasks in progress.
+
 ### Ideas & promoting
 
 Ideas are uncommitted captures: they have no status and no focus tier,
@@ -322,7 +347,7 @@ token instead of a login.
 
 Tokens work on the data endpoints: `/api/nodes`, `/api/topics`,
 `/api/edges`, `/api/checklist`, `/api/periods`, `/api/canvas`,
-`/api/board/*` and `/api/dashboard`. They never work on account endpoints
+`/api/tasks`, `/api/planner`, `/api/board/*` and `/api/dashboard`. They never work on account endpoints
 (`/api/auth/*`, `/api/tokens`, `/api/oauth/*`).
 
 Tokens that Claude connectors and other apps get through the OAuth sign-in
@@ -485,6 +510,7 @@ validation, same rules:
 | Edges | `loom_create_edge`, `loom_delete_edge` |
 | Canvas notes | `loom_create_note`, `loom_update_note`, `loom_delete_note`, `loom_create_arrow`, `loom_delete_arrow` - sticky notes and annotation arrows |
 | Checklists | `loom_add_checklist_items`, `loom_update_checklist_item`, `loom_delete_checklist_item` |
+| Planner | `loom_get_planner`, `loom_create_task`, `loom_update_task`, `loom_delete_task`, `loom_create_planner_section`, `loom_create_planner_row`, `loom_set_planner_now` |
 | Topics | `loom_list_topics`, `loom_create_topic`, `loom_update_topic`, `loom_delete_topic`, `loom_attach_topic`, `loom_detach_topic` |
 
 ## Development
