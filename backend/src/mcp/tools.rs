@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use crate::handlers::error::ApiError;
 use crate::handlers::extract::{ApiJson, ApiPath, ApiQuery};
-use crate::handlers::{board, canvas, checklist, dashboard, edges, nodes, pokes, topics};
+use crate::handlers::{board, canvas, checklist, dashboard, edges, nodes, planner, pokes, topics};
 use crate::middleware::auth_user::AuthUser;
 use crate::models::access_token::TokenScope;
 use crate::models::canvas::{
@@ -32,6 +32,10 @@ use crate::models::deserialize_some;
 use crate::models::edge::{CreateEdgeRequest, EdgeKind, EdgeListQuery};
 use crate::models::node::{
     AttachTopicRequest, CreateNodeRequest, NodeKind, NodeListQuery, UpdateNodeRequest,
+};
+use crate::models::planner::{
+    CreatePlannerRowRequest, CreatePlannerSectionRequest, CreateTaskRequest, SetNowRequest,
+    UpdateTaskRequest,
 };
 use crate::models::poke::CreatePokeRequest;
 use crate::models::topic::{CreateTopicRequest, UpdateTopicRequest};
@@ -101,7 +105,24 @@ Sticky notes are free text on the canvas, not nodes: annotations for the \
 user (loom_create_note). A note can sit inside a path box (`path_id`, position \
 then relative to the box). Arrows (loom_create_arrow) are purely visual \
 annotations between notes and/or nodes - they mean nothing to the graph, so \
-use edges for real relationships.";
+use edges for real relationships.
+
+Planner: tasks are slices of work on a project or study (never ideas or \
+paths; a task always belongs to one), scheduled on a gantt-like chart measured \
+in abstract integer units (0, 1, 2, ... - not dates; the user may name them, \
+e.g. weeks). A task spans `start_unit .. start_unit + duration` in a row; rows \
+are titled and either top level or inside a titled section; tasks in one row \
+never overlap, while tasks in different rows run in parallel. A task with no \
+row/start is unplaced. Task status is not_started, in_progress or completed. The \
+Now line (`now_unit`) marks the current unit: with the user's auto status \
+setting on, a placed task is completed once the line passes its end, in progress \
+while the line is inside it and not started before; its status can't be set by \
+hand then. Task state can drive the node (each the user's setting): a task in \
+progress makes its node active, all tasks completed marks it done, completing a \
+task pokes it, optionally a node with nothing in progress is paused. Read with \
+loom_get_planner; schedule work in sequence by placing tasks back to back in a \
+row (next start = previous start + duration). A node's `task_progress` counts \
+its completed / total tasks.";
 
 /// Keys that only matter to the web app - noise for an agent. (Canvas
 /// positions stay: agents can read and set them.)
@@ -199,6 +220,26 @@ pub struct UpdateChecklistItemParams {
     pub item_id: Uuid,
     #[serde(flatten)]
     pub changes: UpdateChecklistItemRequest,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct TaskIdParams {
+    pub task_id: Uuid,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct CreateTaskParams {
+    /// The project or study the task belongs to.
+    pub node_id: Uuid,
+    #[serde(flatten)]
+    pub task: CreateTaskRequest,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct UpdateTaskParams {
+    pub task_id: Uuid,
+    #[serde(flatten)]
+    pub changes: UpdateTaskRequest,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -695,6 +736,165 @@ impl LoomServer {
         )
     }
 
+    /// The whole planner: the Now line (`now_unit`), sections, rows (by
+    /// position) and every task, placed or not.
+    #[tool(annotations(title = "Get planner", read_only_hint = true))]
+    async fn loom_get_planner(
+        &self,
+        Extension(parts): Extension<Parts>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let user = auth(&parts)?;
+        respond(
+            planner::get(self.app(), user)
+                .await
+                .map(|Json(planner)| planner),
+        )
+    }
+
+    /// Adds a task to a project or study. Pass `row_id` + `start_unit` to place
+    /// it on the planner (it may not overlap another task in that row), or
+    /// neither to leave it unplaced.
+    #[tool(annotations(
+        title = "Create task",
+        read_only_hint = false,
+        destructive_hint = false
+    ))]
+    async fn loom_create_task(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(params): Parameters<CreateTaskParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let user = auth(&parts)?;
+        if let Some(denied) = read_only_denied(&parts) {
+            return Ok(denied);
+        }
+        respond(
+            planner::create_task(
+                self.app(),
+                user,
+                ApiPath(params.node_id),
+                ApiJson(params.task),
+            )
+            .await
+            .map(|(_, Json(task))| task),
+        )
+    }
+
+    /// Edits, moves (row/start/duration), unplaces (row_id and start_unit both
+    /// null) or re-parents a task. A placed task's status follows the Now line
+    /// while the user's auto status setting is on.
+    #[tool(annotations(
+        title = "Update task",
+        read_only_hint = false,
+        destructive_hint = false
+    ))]
+    async fn loom_update_task(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(params): Parameters<UpdateTaskParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let user = auth(&parts)?;
+        if let Some(denied) = read_only_denied(&parts) {
+            return Ok(denied);
+        }
+        respond(
+            planner::update_task(
+                self.app(),
+                user,
+                ApiPath(params.task_id),
+                ApiJson(params.changes),
+            )
+            .await
+            .map(|Json(task)| task),
+        )
+    }
+
+    /// Deletes a task.
+    #[tool(annotations(title = "Delete task", read_only_hint = false, destructive_hint = true))]
+    async fn loom_delete_task(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(TaskIdParams { task_id }): Parameters<TaskIdParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let user = auth(&parts)?;
+        if let Some(denied) = read_only_denied(&parts) {
+            return Ok(denied);
+        }
+        respond(
+            planner::delete_task(self.app(), user, ApiPath(task_id))
+                .await
+                .map(|_| json!({ "deleted": task_id })),
+        )
+    }
+
+    /// Adds a titled section (a collapsible group of rows) after the others.
+    #[tool(annotations(
+        title = "Create planner section",
+        read_only_hint = false,
+        destructive_hint = false
+    ))]
+    async fn loom_create_planner_section(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(request): Parameters<CreatePlannerSectionRequest>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let user = auth(&parts)?;
+        if let Some(denied) = read_only_denied(&parts) {
+            return Ok(denied);
+        }
+        respond(
+            planner::create_section(self.app(), user, ApiJson(request))
+                .await
+                .map(|(_, Json(section))| section),
+        )
+    }
+
+    /// Adds a titled row at the end of a section, or of the top-level rows.
+    #[tool(annotations(
+        title = "Create planner row",
+        read_only_hint = false,
+        destructive_hint = false
+    ))]
+    async fn loom_create_planner_row(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(request): Parameters<CreatePlannerRowRequest>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let user = auth(&parts)?;
+        if let Some(denied) = read_only_denied(&parts) {
+            return Ok(denied);
+        }
+        respond(
+            planner::create_row(self.app(), user, ApiJson(request))
+                .await
+                .map(|(_, Json(row))| row),
+        )
+    }
+
+    /// Moves the Now line to a unit. With auto status on, this sets every
+    /// placed task's status and, per the user's settings, activates,
+    /// completes, pauses or pokes their nodes.
+    #[tool(annotations(
+        title = "Set planner Now line",
+        read_only_hint = false,
+        destructive_hint = false
+    ))]
+    async fn loom_set_planner_now(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(request): Parameters<SetNowRequest>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let user = auth(&parts)?;
+        if let Some(denied) = read_only_denied(&parts) {
+            return Ok(denied);
+        }
+        respond(
+            planner::set_now(self.app(), user, ApiJson(request))
+                .await
+                .map(|Json(planner)| planner),
+        )
+    }
+
     /// Lists every topic (free-form tags for filtering and grouping).
     #[tool(annotations(title = "List topics", read_only_hint = true))]
     async fn loom_list_topics(
@@ -941,6 +1141,12 @@ impl LoomServer {
         } else {
             None
         };
+        let tasks = if matches!(node.kind, NodeKind::Project | NodeKind::Study) {
+            let Json(tasks) = planner::list_for_node(self.app(), user, ApiPath(node_id)).await?;
+            Some(tasks)
+        } else {
+            None
+        };
         let Json(mut recent_pokes) = pokes::list(self.app(), user, ApiPath(node_id)).await?;
         recent_pokes.truncate(10);
         Ok(json!({
@@ -948,6 +1154,7 @@ impl LoomServer {
             "outgoing_edges": outgoing,
             "incoming_edges": incoming,
             "checklist": items,
+            "tasks": tasks,
             "recent_pokes": recent_pokes,
         }))
     }

@@ -5,8 +5,9 @@ description: >
   the `loom` MCP server's `loom_*` tools. Use it when the user mentions Loom, or asks to plan or
   build a learning path, roadmap or curriculum, capture an idea, promote an idea into a project,
   log progress on a course or book, review what they're working on or what's stale or blocked,
-  or organise nodes, edges, checklists and topics. Also use it when setting up or troubleshooting
-  the Loom MCP connection.
+  or organise nodes, edges, checklists and topics, or plan what to work on when with planner
+  tasks (sprints, schedules, "what's next"). Also use it when setting up or troubleshooting the
+  Loom MCP connection.
 ---
 
 # Loom
@@ -80,6 +81,27 @@ Done, archived and idea-kind nodes never go stale. A poke (live or backdated wit
 that brings the last touch back within the threshold clears it. Paths can't be poked: a path's
 last touch is the latest poke on anything inside it.
 
+**Planner and tasks.** Nodes say *what* the user works on; the planner says *when*. A **task**
+is a slice of work on one `project` or `study` (never an idea or path, never orphaned). A node
+can have many tasks, so the same project can come back in several periods ("Release v2.2" now,
+"Release v2.3" after another project). The planner is a gantt-like chart in abstract integer
+**units** (0, 1, 2, ... - not dates; the user may name them, e.g. weeks):
+
+- A task spans `start_unit .. start_unit + duration` inside a **row**. Tasks in one row run in
+  sequence and never overlap; tasks in different rows run in parallel. A task without
+  `row_id`/`start_unit` is **unplaced** (waiting in the planner's side panel).
+- Rows are titled and sit at top level or inside a titled **section** (a collapsible group).
+- Task `status` is `not_started`, `in_progress` or `completed`. The **Now line** (`now_unit`)
+  marks the current unit. With the user's auto status setting on, a placed task is completed
+  once the line passes its end, in progress while the line is inside it, not started before it,
+  and its status can't be set by hand.
+- Task state can drive the node, per the user's settings: a task in progress makes its node
+  `active` (reopening a done one), all tasks completed marks it `done`, completing a task pokes
+  it, and optionally an active node with nothing in progress is paused. So don't also flip the
+  node's status by hand.
+- `task_progress` on a node is its completed / total tasks. Leaving `project`/`study` for
+  `idea`/`path` deletes its tasks.
+
 **Promoting** means changing a node's `kind` in place, keeping the same id and edges. The node
 loses whatever the new kind can't hold:
 
@@ -101,13 +123,17 @@ the user what will be lost, and confirm before promoting.
 | `loom_get_overview` | Get dashboard counts plus the active (non-path, primary focus first), stale, soon-stale (`going_stale`) and recent-idea nodes and paths. Good for "what am I working on?" |
 | `loom_get_graph` | Get every node, edge and topic, plus the canvas's sticky notes and arrows. **Start here before any bulk change.** |
 | `loom_list_nodes` | Filter nodes by `kind` / `status` / `focus` / `view` (`ideas`, `archived` = flag set), or by a title `search`. |
-| `loom_get_node` | Get one node with its edges both ways, its checklist and recent pokes. |
+| `loom_get_node` | Get one node with its edges both ways, its checklist, its planner tasks and recent pokes. |
 | `loom_create_node` | Create one node. It can also take `checklist` (projects) and `topic_ids`. |
 | `loom_create_subgraph` | Create many nodes and the edges between them in **one all-or-nothing call**. |
 | `loom_update_node` | Change a node's fields. Send only the fields that change; `null` clears a field. A new `kind` promotes the node. |
 | `loom_delete_node` | Delete a node for good, along with its edges, checklist and pokes. |
 | `loom_create_edge` / `loom_delete_edge` | Connect or disconnect nodes. |
 | `loom_add_checklist_items` / `loom_update_checklist_item` / `loom_delete_checklist_item` | Manage a project's checklist. `done: true` ticks an item. |
+| `loom_get_planner` | Get the planner: `now_unit`, sections, rows (by position) and every task, placed or not. |
+| `loom_create_task` / `loom_update_task` / `loom_delete_task` | Manage tasks. Place with `row_id` + `start_unit`; unplace by sending both as `null`; `node_id` moves a task to another project/study. |
+| `loom_create_planner_section` / `loom_create_planner_row` | Add a titled section, or a titled row (top level, or inside a section with `section_id`). |
+| `loom_set_planner_now` | Move the Now line. Only when the user says time has moved on - it can change task and node statuses. |
 | `loom_list_topics` / `loom_create_topic` / `loom_update_topic` / `loom_delete_topic` | Manage tags. |
 | `loom_attach_topic` / `loom_detach_topic` | Tag or untag a node. |
 | `loom_poke_node` | Log work on a node; optional `poked_at` (RFC 3339, not in the future) backfills work done earlier. |
@@ -196,6 +222,22 @@ here end at y = 320.
   ]
 }
 ```
+
+## Recipe: plan the next stretch of work
+
+For "Plan my next weeks: finish A's v2.2, then B, then v2.3; learn D before building C":
+
+1. `loom_get_planner` and `loom_get_graph`: find the nodes, existing rows/sections and where
+   the last tasks end, so the plan continues after them instead of overlapping.
+2. Create missing nodes first (tasks need a project or study). A small project that is one
+   piece of work gets one task titled like the node.
+3. Use one row per stream of sequential work; put parallel work in separate rows, grouped in a
+   section when related ("Learning", "Client work"). Create rows with titles like "Row 1".
+4. Create tasks back to back: each `start_unit` is the previous task's `start_unit + duration`.
+   Ask how long things take if unsure; durations are in the user's units.
+5. Respect `requires`: a task for C starts no earlier than D's task ends.
+6. Don't move the Now line unless the user says time has passed. Report the plan as a short
+   schedule (units, rows, tasks).
 
 ## Placing nodes on the canvas
 

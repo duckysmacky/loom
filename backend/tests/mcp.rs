@@ -609,3 +609,102 @@ async fn read_only_token_can_read_but_not_write(pool: PgPool) {
         1
     );
 }
+
+#[sqlx::test]
+async fn planner_tools_schedule_tasks(pool: PgPool) {
+    let app = app(pool);
+    let (_, token) = user_with_token(&app, "planner@example.com").await;
+    let (_, read_only) = user_with_scoped_token(&app, "planner2@example.com", "read").await;
+    let node = call(
+        &app,
+        &token,
+        "loom_create_node",
+        json!({"kind": "project", "title": "A"}),
+    )
+    .await;
+    let node_id = node["structuredContent"]["id"].as_str().unwrap().to_owned();
+
+    let section = call(
+        &app,
+        &token,
+        "loom_create_planner_section",
+        json!({"title": "Sprint"}),
+    )
+    .await;
+    assert!(!is_error(&section), "{section}");
+    let row = call(
+        &app,
+        &token,
+        "loom_create_planner_row",
+        json!({"title": "Row 1", "section_id": section["structuredContent"]["id"]}),
+    )
+    .await;
+    assert!(!is_error(&row), "{row}");
+    let row_id = row["structuredContent"]["id"].clone();
+
+    let task = call(
+        &app,
+        &token,
+        "loom_create_task",
+        json!({"node_id": node_id, "title": "Release", "row_id": row_id, "start_unit": 1, "duration": 2}),
+    )
+    .await;
+    assert!(!is_error(&task), "{task}");
+    let task_id = task["structuredContent"]["id"].clone();
+    let overlap = call(
+        &app,
+        &token,
+        "loom_create_task",
+        json!({"node_id": node_id, "title": "Clash", "row_id": row_id, "start_unit": 2}),
+    )
+    .await;
+    assert!(is_error(&overlap));
+
+    let moved = call(&app, &token, "loom_set_planner_now", json!({"now_unit": 3})).await;
+    assert!(!is_error(&moved), "{moved}");
+    assert_eq!(
+        moved["structuredContent"]["tasks"][0]["status"],
+        "completed"
+    );
+
+    let unplaced = call(
+        &app,
+        &token,
+        "loom_update_task",
+        json!({"task_id": task_id, "row_id": null, "start_unit": null}),
+    )
+    .await;
+    assert!(!is_error(&unplaced), "{unplaced}");
+    assert!(unplaced["structuredContent"]["row_id"].is_null());
+
+    let details = call(&app, &token, "loom_get_node", json!({"node_id": node_id})).await;
+    assert_eq!(details["structuredContent"]["tasks"][0]["title"], "Release");
+
+    // A read-only token reads the planner but can't change it.
+    let planner = call(&app, &read_only, "loom_get_planner", json!({})).await;
+    assert!(!is_error(&planner), "{planner}");
+    let denied = call(
+        &app,
+        &read_only,
+        "loom_set_planner_now",
+        json!({"now_unit": 1}),
+    )
+    .await;
+    assert!(error_text(&denied).contains("read-only"), "{denied}");
+
+    let deleted = call(
+        &app,
+        &token,
+        "loom_delete_task",
+        json!({"task_id": task_id}),
+    )
+    .await;
+    assert!(!is_error(&deleted), "{deleted}");
+    let planner = call(&app, &token, "loom_get_planner", json!({})).await;
+    assert!(
+        planner["structuredContent"]["tasks"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
