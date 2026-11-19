@@ -191,7 +191,8 @@
 
 	.status {
 		flex: none;
-		padding: 3px 6px;
+		width: auto;
+		padding: 3px 26px 3px 6px;
 		font-size: 12px;
 	}
 
