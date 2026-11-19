@@ -119,6 +119,7 @@ pub fn build_router(state: AppState) -> Router {
 
     let planner_routes = Router::new()
         .route("/", get(handlers::planner::get))
+        .route("/now", put(handlers::planner::set_now))
         .route("/sections", post(handlers::planner::create_section))
         .route(
             "/sections/{id}",

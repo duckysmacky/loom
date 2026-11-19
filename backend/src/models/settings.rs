@@ -321,6 +321,18 @@ pub struct Settings {
     pub stale_pause_period_end: StalePeriodEnd,
     pub path_stale_mode: PathStaleMode,
     pub path_status_mode: PathStatusMode,
+    /// The Now line sets the status of placed planner tasks.
+    pub planner_auto_status: bool,
+    /// A task in progress makes its node active (reopening a done one).
+    pub planner_activate_nodes: bool,
+    /// A node whose tasks are all completed is marked done.
+    pub planner_complete_nodes: bool,
+    /// An active node with tasks left but none in progress is paused.
+    pub planner_pause_nodes: bool,
+    /// Completing a task pokes its node.
+    pub planner_poke_on_complete: bool,
+    /// Name of a planner unit shown on the chart (e.g. "weeks"); empty = generic.
+    pub planner_unit_label: String,
 }
 
 impl Default for Settings {
@@ -356,6 +368,12 @@ impl Default for Settings {
             stale_pause_period_end: StalePeriodEnd::LastPoke,
             path_stale_mode: PathStaleMode::Any,
             path_status_mode: PathStatusMode::Auto,
+            planner_auto_status: true,
+            planner_activate_nodes: true,
+            planner_complete_nodes: true,
+            planner_pause_nodes: false,
+            planner_poke_on_complete: true,
+            planner_unit_label: String::new(),
         }
     }
 }

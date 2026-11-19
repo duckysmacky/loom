@@ -122,7 +122,8 @@ async fn tasks_are_created_placed_and_listed(pool: PgPool) {
     )
     .await;
     assert_eq!(task["title"], "Release v2.2");
-    assert_eq!(task["status"], "not_started");
+    // Placed at unit 0, under the Now line from the start.
+    assert_eq!(task["status"], "in_progress");
     assert_eq!(task["duration"], 4);
     create_task(&app, &token, &study, json!({"title": "Learn D"})).await;
 
@@ -493,4 +494,242 @@ async fn planner_data_is_scoped_to_its_owner(pool: PgPool) {
     assert_eq!(body["tasks"][0]["title"], "secret");
     assert_eq!(body["rows"][0]["title"], "Row 1");
     assert_eq!(body["sections"][0]["title"], "Section 1");
+}
+
+async fn node_status(app: &axum::Router, token: &str, node_id: &str) -> Value {
+    let (status, node) = call(
+        app,
+        token,
+        "GET",
+        &format!("/api/nodes/{node_id}"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    node["status"].clone()
+}
+
+async fn set_now(app: &axum::Router, token: &str, now_unit: i32) -> Value {
+    let (status, body) = call(
+        app,
+        token,
+        "PUT",
+        "/api/planner/now",
+        json!({"now_unit": now_unit}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    body
+}
+
+async fn patch_settings(app: &axum::Router, token: &str, changes: Value) {
+    let (status, body) = call(app, token, "PATCH", "/api/settings", changes).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+async fn count(app: &axum::Router, token: &str, uri: &str) -> usize {
+    let (status, body) = call(app, token, "GET", uri, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    body.as_array().unwrap().len()
+}
+
+#[sqlx::test]
+async fn now_line_sets_task_statuses(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "now@example.com").await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    let first = create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "a", "row_id": row, "start_unit": 0, "duration": 5}),
+    )
+    .await;
+    // Unit 0 sits under the line from the start.
+    assert_eq!(first["status"], "in_progress");
+    create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "b", "row_id": row, "start_unit": 5, "duration": 2}),
+    )
+    .await;
+
+    let statuses = |body: &Value| -> Vec<String> {
+        body["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|task| task["status"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        statuses(&set_now(&app, &token, 4).await),
+        ["in_progress", "not_started"]
+    );
+    assert_eq!(
+        statuses(&set_now(&app, &token, 5).await),
+        ["completed", "in_progress"]
+    );
+    assert_eq!(
+        statuses(&set_now(&app, &token, 9).await),
+        ["completed", "completed"]
+    );
+
+    let (status, _) = call(
+        &app,
+        &token,
+        "PUT",
+        "/api/planner/now",
+        json!({"now_unit": -1}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // A placed task's status is the line's while auto status is on...
+    let uri = format!("/api/tasks/{}", first["id"].as_str().unwrap());
+    let (status, _) = call(
+        &app,
+        &token,
+        "PATCH",
+        &uri,
+        json!({"status": "not_started"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // ...an unplaced one's stays the user's...
+    let (status, body) = call(
+        &app,
+        &token,
+        "PATCH",
+        &uri,
+        json!({"row_id": null, "start_unit": null, "status": "not_started"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["status"], "not_started");
+    // ...and with auto status off, a placed one's is the user's too.
+    patch_settings(&app, &token, json!({"planner_auto_status": false})).await;
+    let (status, body) = call(
+        &app,
+        &token,
+        "PATCH",
+        &uri,
+        json!({"row_id": row, "start_unit": 0, "status": "not_started"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["status"], "not_started");
+    // Turning it back on lines the task up again.
+    patch_settings(&app, &token, json!({"planner_auto_status": true})).await;
+    assert_eq!(statuses(&planner(&app, &token).await)[0], "completed");
+}
+
+#[sqlx::test]
+async fn task_progress_drives_the_node(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "drive@example.com").await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "later", "row_id": row, "start_unit": 2, "duration": 2}),
+    )
+    .await;
+    assert_eq!(node_status(&app, &token, &project).await, "queued");
+
+    set_now(&app, &token, 2).await;
+    assert_eq!(node_status(&app, &token, &project).await, "active");
+    assert_eq!(
+        count(&app, &token, &format!("/api/nodes/{project}/periods")).await,
+        1
+    );
+    assert_eq!(
+        count(&app, &token, &format!("/api/nodes/{project}/pokes")).await,
+        0
+    );
+
+    set_now(&app, &token, 4).await;
+    assert_eq!(node_status(&app, &token, &project).await, "done");
+    assert_eq!(
+        count(&app, &token, &format!("/api/nodes/{project}/pokes")).await,
+        1
+    );
+
+    // Moving the line back reopens it.
+    set_now(&app, &token, 3).await;
+    assert_eq!(node_status(&app, &token, &project).await, "active");
+
+    // Pausing is opt-in.
+    set_now(&app, &token, 0).await;
+    assert_eq!(node_status(&app, &token, &project).await, "active");
+    patch_settings(&app, &token, json!({"planner_pause_nodes": true})).await;
+    set_now(&app, &token, 3).await;
+    set_now(&app, &token, 0).await;
+    assert_eq!(node_status(&app, &token, &project).await, "paused");
+}
+
+#[sqlx::test]
+async fn node_automations_can_be_turned_off(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "off@example.com").await;
+    patch_settings(
+        &app,
+        &token,
+        json!({"planner_activate_nodes": false, "planner_complete_nodes": false,
+               "planner_poke_on_complete": false}),
+    )
+    .await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "t", "row_id": row, "start_unit": 0, "duration": 1}),
+    )
+    .await;
+    assert_eq!(node_status(&app, &token, &project).await, "queued");
+    set_now(&app, &token, 1).await;
+    assert_eq!(node_status(&app, &token, &project).await, "queued");
+    assert_eq!(
+        count(&app, &token, &format!("/api/nodes/{project}/pokes")).await,
+        0
+    );
+}
+
+#[sqlx::test]
+async fn deleting_the_last_open_task_completes_the_node(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "last@example.com").await;
+    patch_settings(&app, &token, json!({"planner_auto_status": false})).await;
+    let study = create_node(&app, &token, "study", "s").await;
+    create_task(
+        &app,
+        &token,
+        &study,
+        json!({"title": "done", "status": "completed"}),
+    )
+    .await;
+    assert_eq!(node_status(&app, &token, &study).await, "done");
+    let open = create_task(&app, &token, &study, json!({"title": "open"})).await;
+    // A new not-started task doesn't reopen anything by itself.
+    assert_eq!(node_status(&app, &token, &study).await, "done");
+    let uri = format!("/api/tasks/{}", open["id"].as_str().unwrap());
+    let (status, _) = call(
+        &app,
+        &token,
+        "PATCH",
+        &uri,
+        json!({"status": "in_progress"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(node_status(&app, &token, &study).await, "active");
+    let (status, _) = call(&app, &token, "DELETE", &uri, Value::Null).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(node_status(&app, &token, &study).await, "done");
 }

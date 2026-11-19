@@ -189,6 +189,8 @@ async fn patch_rejects_bad_input_without_storing_anything(pool: PgPool) {
         json!({"timeline_styles": {"background": {"color": "#12"}}}),
         json!({"timeline_styles": {"primary": {"fill": "glitter"}}}),
         json!({"timeline_styles": {"show_paused": "sure"}}),
+        json!({"planner_unit_label": "x".repeat(25)}),
+        json!({"planner_auto_status": "yes"}),
         // A valid key does not rescue an invalid sibling.
         json!({"theme": "dark", "density": "huge"}),
     ] {

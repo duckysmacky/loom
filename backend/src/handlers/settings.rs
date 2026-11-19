@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use super::error::ApiError;
 use super::extract::ApiJson;
+use super::planner::{PlannerChanges, after_planner_change};
 use super::validate_color;
 use crate::middleware::auth_user::AuthUser;
 use crate::models::node::NodeKind;
@@ -25,6 +26,8 @@ pub async fn patch(
     ApiJson(changes): ApiJson<Map<String, Value>>,
 ) -> Result<Json<Settings>, ApiError> {
     let parsed = validate_changes(&changes)?;
+    let changes_auto_status =
+        changes.contains_key("planner_auto_status") && parsed.planner_auto_status;
     // Switching to manual path statuses starts each path from the status it
     // had derived - read before the mode flips.
     if changes.contains_key("path_status_mode")
@@ -36,6 +39,10 @@ pub async fn patch(
     let settings = settings::patch(user_id, &state.pool, changes).await?;
     // Thresholds, kinds and modes decide what's stale right now.
     staleness::sweep(user_id, &state.pool, &settings).await?;
+    // Turning auto status on lines placed tasks up with the Now line.
+    if changes_auto_status {
+        after_planner_change(&state, user_id, PlannerChanges::default()).await?;
+    }
     Ok(Json(settings))
 }
 
@@ -69,6 +76,11 @@ fn validate_changes(changes: &Map<String, Value>) -> Result<Settings, ApiError> 
     {
         return Err(ApiError::InvalidInput(
             "stale_kinds may only hold project and study",
+        ));
+    }
+    if parsed.planner_unit_label.chars().count() > 24 {
+        return Err(ApiError::InvalidInput(
+            "planner_unit_label must be at most 24 characters",
         ));
     }
     if parsed.recent_colors.len() > MAX_RECENT_COLORS {

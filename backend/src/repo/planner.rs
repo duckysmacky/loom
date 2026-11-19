@@ -1,6 +1,7 @@
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
+use crate::models::node::NodeStatus;
 use crate::models::planner::{
     PlannerResponse, PlannerRowResponse, PlannerSectionResponse, TaskResponse, TaskStatus,
 };
@@ -487,4 +488,85 @@ pub async fn delete_row(
 
 fn clamp_index(position: i32, len: usize) -> usize {
     usize::try_from(position.max(0)).unwrap_or(0).min(len)
+}
+
+pub async fn set_now_unit(user_id: Uuid, pool: &PgPool, now_unit: i32) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE users SET planner_now_unit = $2 WHERE id = $1",
+        user_id,
+        now_unit,
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Sets every placed task's status from the Now line: behind it completed,
+/// under it in progress, ahead of it not started. Returns `(node_id, status)`
+/// for each task whose status changed.
+pub async fn sync_auto_statuses(
+    user_id: Uuid,
+    pool: &PgPool,
+) -> Result<Vec<(Uuid, TaskStatus)>, sqlx::Error> {
+    let changed = sqlx::query!(
+        r#"
+        WITH computed AS (
+            SELECT t.id,
+                CASE
+                    WHEN t.start_unit + t.duration <= u.planner_now_unit THEN 'completed'
+                    WHEN t.start_unit <= u.planner_now_unit THEN 'in_progress'
+                    ELSE 'not_started'
+                END::task_status AS status
+            FROM tasks t
+            JOIN nodes n ON n.id = t.node_id
+            JOIN users u ON u.id = n.user_id
+            WHERE n.user_id = $1 AND t.row_id IS NOT NULL
+        )
+        UPDATE tasks t SET status = c.status, updated_at = now()
+        FROM computed c
+        WHERE t.id = c.id AND t.status <> c.status
+        RETURNING t.node_id, t.status AS "status: TaskStatus"
+        "#,
+        user_id,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(changed
+        .into_iter()
+        .map(|row| (row.node_id, row.status))
+        .collect())
+}
+
+/// Task counts of a project/study node, for the planner's node automations.
+pub struct NodeTaskSummary {
+    pub node_id: Uuid,
+    pub status: Option<NodeStatus>,
+    pub total: i64,
+    pub in_progress: i64,
+    pub completed: i64,
+}
+
+/// Only owned projects and studies are returned.
+pub async fn node_task_summaries(
+    user_id: Uuid,
+    pool: &PgPool,
+    node_ids: &[Uuid],
+) -> Result<Vec<NodeTaskSummary>, sqlx::Error> {
+    sqlx::query_as!(
+        NodeTaskSummary,
+        r#"
+        SELECT n.id AS node_id, n.status AS "status: NodeStatus",
+            COUNT(t.id) AS "total!",
+            COUNT(t.id) FILTER (WHERE t.status = 'in_progress') AS "in_progress!",
+            COUNT(t.id) FILTER (WHERE t.status = 'completed') AS "completed!"
+        FROM nodes n
+        LEFT JOIN tasks t ON t.node_id = n.id
+        WHERE n.user_id = $1 AND n.id = ANY($2) AND n.kind IN ('project', 'study')
+        GROUP BY n.id
+        "#,
+        user_id,
+        node_ids,
+    )
+    .fetch_all(pool)
+    .await
 }
