@@ -733,3 +733,38 @@ async fn deleting_the_last_open_task_completes_the_node(pool: PgPool) {
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert_eq!(node_status(&app, &token, &study).await, "done");
 }
+
+#[sqlx::test]
+async fn dashboard_lists_active_tasks(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "dash@example.com").await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    let current = create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "now", "row_id": row, "start_unit": 0, "duration": 3}),
+    )
+    .await;
+    create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "later", "row_id": row, "start_unit": 3}),
+    )
+    .await;
+    set_now(&app, &token, 1).await;
+
+    let (status, body) = call(&app, &token, "GET", "/api/dashboard", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["planner_now_unit"], 1);
+    let active = body["active_tasks"].as_array().unwrap();
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0]["id"], current["id"]);
+
+    // Another account sees none of them.
+    let other = signup(&app, "dash-other@example.com").await;
+    let (_, body) = call(&app, &other, "GET", "/api/dashboard", Value::Null).await;
+    assert!(body["active_tasks"].as_array().unwrap().is_empty());
+}

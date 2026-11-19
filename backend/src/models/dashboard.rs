@@ -2,6 +2,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::node::NodeResponse;
+use super::planner::TaskResponse;
 
 #[derive(Debug, Clone, Copy, Serialize, TS)]
 #[ts(export)]
@@ -67,4 +68,8 @@ pub struct DashboardResponse {
     pub recent_ideas: Vec<NodeResponse>,
     /// `kind=path` nodes not done and not archived, newest first.
     pub paths: Vec<NodeResponse>,
+    /// Planner tasks in progress (archived nodes' left out), by start unit.
+    pub active_tasks: Vec<TaskResponse>,
+    /// The planner's Now line, for "units left" on each active task.
+    pub planner_now_unit: i32,
 }

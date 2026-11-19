@@ -75,6 +75,22 @@ export type Prefs = {
 	pathStaleMode: PathStaleMode;
 	/** Path status: hidden, set by hand, or derived from inside. */
 	pathStatusMode: PathStatusMode;
+	/** The Now line sets the status of placed planner tasks. */
+	plannerAutoStatus: boolean;
+	/** A task in progress makes its node active (reopening a done one). */
+	plannerActivateNodes: boolean;
+	/** A node whose tasks are all completed is marked done. */
+	plannerCompleteNodes: boolean;
+	/** An active node with tasks left but none in progress is paused. */
+	plannerPauseNodes: boolean;
+	/** Completing a task pokes its node. */
+	plannerPokeOnComplete: boolean;
+	/** Name of a planner unit (e.g. "weeks"); empty = generic "units". */
+	plannerUnitLabel: string;
+	/** Planner zoom: pixels per unit (this browser only). */
+	plannerUnitWidth: number;
+	/** Planner sections the user collapsed (this browser only). */
+	collapsedPlannerSections: Record<string, boolean>;
 };
 
 /** Views where paths expand and collapse, each remembering its own state. */
@@ -86,7 +102,12 @@ const MIGRATED_KEY = 'loom.prefs.synced';
 /** Set once this browser's old canvas snap preferences have reached the account. */
 const SNAP_SYNCED_KEY = 'loom.prefs.canvasSnap.synced';
 /** Per-browser UI state that stays out of the account settings. */
-const LOCAL_ONLY: (keyof Prefs)[] = ['collapsedPaths', 'unplacedPanelOpen'];
+const LOCAL_ONLY: (keyof Prefs)[] = [
+	'collapsedPaths',
+	'unplacedPanelOpen',
+	'plannerUnitWidth',
+	'collapsedPlannerSections'
+];
 const SAVE_DELAY_MS = 400;
 const MAX_RECENT_COLORS = 8;
 
@@ -122,7 +143,15 @@ const DEFAULTS: Prefs = {
 	staleAutoPause: false,
 	stalePausePeriodEnd: 'last_poke',
 	pathStaleMode: 'any',
-	pathStatusMode: 'auto'
+	pathStatusMode: 'auto',
+	plannerAutoStatus: true,
+	plannerActivateNodes: true,
+	plannerCompleteNodes: true,
+	plannerPauseNodes: false,
+	plannerPokeOnComplete: true,
+	plannerUnitLabel: '',
+	plannerUnitWidth: 48,
+	collapsedPlannerSections: {}
 };
 
 function loadPrefs(): Prefs {

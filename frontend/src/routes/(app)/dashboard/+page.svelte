@@ -18,6 +18,7 @@
 		shortDate
 	} from '$lib/graph/display';
 	import { parentPathOf } from '$lib/graph/paths';
+	import { isPlaced, taskColor, taskEnd, unitLabel } from '$lib/graph/planner';
 	import { focusLabel, statusLabel } from '$lib/i18n';
 	import { graph } from '$lib/stores/graph.svelte';
 	import { isPathCollapsed, prefs, togglePathCollapsed } from '$lib/stores/prefs.svelte';
@@ -26,6 +27,7 @@
 	import type { DashboardResponse } from '$lib/types/DashboardResponse';
 	import type { NodeResponse } from '$lib/types/NodeResponse';
 	import type { NodeStatus } from '$lib/types/NodeStatus';
+	import type { TaskResponse } from '$lib/types/TaskResponse';
 
 	let dashboard = $state<DashboardResponse | null>(null);
 
@@ -106,6 +108,13 @@
 		}
 	}
 
+	/** "3 weeks left" for a task on the chart; nothing for an unplaced one. */
+	function unitsLeft(task: TaskResponse): string {
+		if (!dashboard || !isPlaced(task)) return '';
+		const count = taskEnd(task) - dashboard.planner_now_unit;
+		return m.dash_units_left({ count, unit: unitLabel(prefs.plannerUnitLabel) });
+	}
+
 	function poke(node: NodeResponse) {
 		graph.poke(node).then((poked) => poked && notify(m.poked({ title: node.title })));
 	}
@@ -156,6 +165,32 @@
 			</section>
 
 			<aside class="rail">
+				{#if dashboard.active_tasks.length}
+					<div class="panel">
+						<div class="panel-head">
+							<h2 class="panel-title">{m.dash_active_tasks()}</h2>
+							<a class="more" href="/planner">{m.dash_open_planner()}</a>
+						</div>
+						<ul class="rows">
+							{#each dashboard.active_tasks as task (task.id)}
+								{@const node = graph.nodeById.get(task.node_id)}
+								<li class="row">
+									<span class="dot" style:background={taskColor(task, node)}></span>
+									<a class="row-main" href="/planner?task={task.id}">
+										<span class="row-title">{task.title}</span>
+										<span class="row-meta">{unitsLeft(task)}</span>
+									</a>
+									{#if node}
+										<button type="button" class="node-link" onclick={() => openNode(node.id)}
+											>{node.title}</button
+										>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+
 				<div class="panel">
 					<h2 class="panel-title">{m.dash_untouched()}</h2>
 					<p class="panel-sub">{staleSummary}</p>
@@ -462,6 +497,28 @@
 	.row-meta {
 		font: 500 12px/1.3 var(--font-mono);
 		color: var(--ink-2);
+	}
+
+	a.row-main {
+		text-decoration: none;
+	}
+
+	.node-link {
+		flex: none;
+		max-width: 40%;
+		padding: 3px 7px;
+		border: var(--border-width-hair) solid var(--line);
+		background: var(--surface);
+		font: 600 11px/1.2 var(--font-display);
+		color: var(--ink-2);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.node-link:hover {
+		border-color: var(--ink);
+		color: var(--ink);
 	}
 
 	.row-meta.soon {

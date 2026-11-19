@@ -1,6 +1,7 @@
 import type { ActivePeriodResponse } from '$lib/types/ActivePeriodResponse';
 import type { EdgeResponse } from '$lib/types/EdgeResponse';
 import type { NodeResponse } from '$lib/types/NodeResponse';
+import type { TaskResponse } from '$lib/types/TaskResponse';
 
 /** Test helper: a node with sensible defaults, overridable per field. */
 export function makeNode(overrides: Partial<NodeResponse> = {}): NodeResponse {
@@ -54,4 +55,19 @@ export function makeEdge(
 	id = `${from}-${kind}-${to}`
 ): EdgeResponse {
 	return { id, from_node_id: from, to_node_id: to, kind, created_at: '2026-09-01T00:00:00Z' };
+}
+
+export function makeTask(overrides: Partial<TaskResponse> = {}): TaskResponse {
+	return {
+		id: 'task',
+		node_id: 'node',
+		row_id: null,
+		title: 'Task',
+		description: '',
+		color: null,
+		status: 'not_started',
+		start_unit: null,
+		duration: 1,
+		...overrides
+	};
 }

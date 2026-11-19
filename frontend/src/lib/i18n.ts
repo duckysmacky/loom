@@ -3,6 +3,7 @@ import { m } from '$lib/paraglide/messages';
 import type { NodeFocus } from '$lib/types/NodeFocus';
 import type { NodeKind } from '$lib/types/NodeKind';
 import type { NodeStatus } from '$lib/types/NodeStatus';
+import type { TaskStatus } from '$lib/types/TaskStatus';
 
 /**
  * Text for a failed API call. The server's messages are English; the ones a
@@ -48,6 +49,13 @@ const FOCUS_LABEL: Record<NodeFocus, () => string> = {
 	background: m.focus_background
 };
 
+const TASK_STATUS_LABEL: Record<TaskStatus, () => string> = {
+	not_started: m.task_status_not_started,
+	in_progress: m.task_status_in_progress,
+	completed: m.task_status_completed
+};
+
+export const taskStatusLabel = (status: TaskStatus) => TASK_STATUS_LABEL[status]();
 export const kindLabel = (kind: NodeKind) => KIND_LABEL[kind]();
 export const statusLabel = (status: NodeStatus) => STATUS_LABEL[status]();
 export const focusLabel = (focus: NodeFocus) => FOCUS_LABEL[focus]();

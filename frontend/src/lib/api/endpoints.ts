@@ -21,6 +21,16 @@ import type { CreateNodeRequest } from '$lib/types/CreateNodeRequest';
 import type { CreatePokeRequest } from '$lib/types/CreatePokeRequest';
 import type { CreateTopicRequest } from '$lib/types/CreateTopicRequest';
 import type { DashboardResponse } from '$lib/types/DashboardResponse';
+import type { CreatePlannerRowRequest } from '$lib/types/CreatePlannerRowRequest';
+import type { CreatePlannerSectionRequest } from '$lib/types/CreatePlannerSectionRequest';
+import type { CreateTaskRequest } from '$lib/types/CreateTaskRequest';
+import type { PlannerResponse } from '$lib/types/PlannerResponse';
+import type { PlannerRowResponse } from '$lib/types/PlannerRowResponse';
+import type { PlannerSectionResponse } from '$lib/types/PlannerSectionResponse';
+import type { TaskResponse } from '$lib/types/TaskResponse';
+import type { UpdatePlannerRowRequest } from '$lib/types/UpdatePlannerRowRequest';
+import type { UpdatePlannerSectionRequest } from '$lib/types/UpdatePlannerSectionRequest';
+import type { UpdateTaskRequest } from '$lib/types/UpdateTaskRequest';
 import type { EdgeResponse } from '$lib/types/EdgeResponse';
 import type { LoginRequest } from '$lib/types/LoginRequest';
 import type { McpInfoResponse } from '$lib/types/McpInfoResponse';
@@ -88,6 +98,32 @@ export const checklistApi = {
 	update: (itemId: string, body: UpdateChecklistItemRequest) =>
 		request<ChecklistItemResponse>('PATCH', `/checklist/${itemId}`, body),
 	remove: (itemId: string) => request<void>('DELETE', `/checklist/${itemId}`)
+};
+
+/** Planner tasks: slices of a project or study, placed on the planner chart or not. */
+export const tasksApi = {
+	list: (nodeId: string) => request<TaskResponse[]>('GET', `/nodes/${nodeId}/tasks`),
+	create: (nodeId: string, body: CreateTaskRequest) =>
+		request<TaskResponse>('POST', `/nodes/${nodeId}/tasks`, body),
+	update: (taskId: string, body: UpdateTaskRequest) =>
+		request<TaskResponse>('PATCH', `/tasks/${taskId}`, body),
+	remove: (taskId: string) => request<void>('DELETE', `/tasks/${taskId}`)
+};
+
+export const plannerApi = {
+	get: () => request<PlannerResponse>('GET', '/planner'),
+	setNow: (nowUnit: number) =>
+		request<PlannerResponse>('PUT', '/planner/now', { now_unit: nowUnit }),
+	createSection: (body: CreatePlannerSectionRequest) =>
+		request<PlannerSectionResponse>('POST', '/planner/sections', body),
+	updateSection: (sectionId: string, body: UpdatePlannerSectionRequest) =>
+		request<PlannerSectionResponse>('PATCH', `/planner/sections/${sectionId}`, body),
+	removeSection: (sectionId: string) => request<void>('DELETE', `/planner/sections/${sectionId}`),
+	createRow: (body: CreatePlannerRowRequest) =>
+		request<PlannerRowResponse>('POST', '/planner/rows', body),
+	updateRow: (rowId: string, body: UpdatePlannerRowRequest) =>
+		request<PlannerRowResponse>('PATCH', `/planner/rows/${rowId}`, body),
+	removeRow: (rowId: string) => request<void>('DELETE', `/planner/rows/${rowId}`)
 };
 
 export const edgesApi = {

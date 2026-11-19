@@ -19,9 +19,7 @@ pub struct TaskFields<'a> {
 }
 
 pub async fn get_planner(user_id: Uuid, pool: &PgPool) -> Result<PlannerResponse, sqlx::Error> {
-    let now_unit = sqlx::query_scalar!("SELECT planner_now_unit FROM users WHERE id = $1", user_id)
-        .fetch_one(pool)
-        .await?;
+    let now_unit = get_now_unit(user_id, pool).await?;
     let sections = sqlx::query_as!(
         PlannerSectionResponse,
         r#"
@@ -569,4 +567,31 @@ pub async fn node_task_summaries(
     )
     .fetch_all(pool)
     .await
+}
+
+/// In-progress tasks of non-archived nodes, placed ones first by start.
+pub async fn list_active_tasks(
+    user_id: Uuid,
+    pool: &PgPool,
+) -> Result<Vec<TaskResponse>, sqlx::Error> {
+    sqlx::query_as!(
+        TaskResponse,
+        r#"
+        SELECT t.id, t.node_id, t.row_id, t.title, t.description, t.color,
+            t.status AS "status: TaskStatus", t.start_unit, t.duration
+        FROM tasks t
+        JOIN nodes n ON n.id = t.node_id
+        WHERE n.user_id = $1 AND t.status = 'in_progress' AND NOT n.archived
+        ORDER BY t.start_unit NULLS LAST, t.created_at
+        "#,
+        user_id,
+    )
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn get_now_unit(user_id: Uuid, pool: &PgPool) -> Result<i32, sqlx::Error> {
+    sqlx::query_scalar!("SELECT planner_now_unit FROM users WHERE id = $1", user_id)
+        .fetch_one(pool)
+        .await
 }

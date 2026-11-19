@@ -5,7 +5,7 @@ use uuid::Uuid;
 use crate::models::dashboard::{DashboardCounts, DashboardResponse, KindCounts, StatusCounts};
 use crate::models::node::{NodeFocus, NodeKind, NodeListQuery, NodeResponse, NodeStatus};
 use crate::models::settings::Settings;
-use crate::repo::{nodes, staleness};
+use crate::repo::{nodes, planner, staleness};
 
 const RECENT_IDEAS_LIMIT: usize = 5;
 
@@ -74,6 +74,8 @@ pub async fn get_dashboard(
         active,
         recent_ideas,
         paths,
+        active_tasks: planner::list_active_tasks(user_id, pool).await?,
+        planner_now_unit: planner::get_now_unit(user_id, pool).await?,
     })
 }
 
