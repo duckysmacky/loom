@@ -11,6 +11,7 @@ pub mod extract;
 pub mod mcp;
 pub mod nodes;
 pub mod oauth;
+pub mod planner;
 pub mod pokes;
 pub mod settings;
 pub mod topics;

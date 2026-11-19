@@ -9,6 +9,7 @@ pub mod edge;
 pub mod mcp;
 pub mod node;
 pub mod oauth;
+pub mod planner;
 pub mod poke;
 pub mod settings;
 pub mod topic;

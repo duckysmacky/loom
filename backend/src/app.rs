@@ -99,6 +99,10 @@ pub fn build_router(state: AppState) -> Router {
             get(handlers::checklist::list).post(handlers::checklist::create),
         )
         .route(
+            "/{id}/tasks",
+            get(handlers::planner::list_for_node).post(handlers::planner::create_task),
+        )
+        .route(
             "/{id}/periods",
             get(handlers::active_periods::list).post(handlers::active_periods::create),
         );
@@ -107,6 +111,24 @@ pub fn build_router(state: AppState) -> Router {
         "/{id}",
         patch(handlers::checklist::update).delete(handlers::checklist::delete),
     );
+
+    let task_routes = Router::new().route(
+        "/{id}",
+        patch(handlers::planner::update_task).delete(handlers::planner::delete_task),
+    );
+
+    let planner_routes = Router::new()
+        .route("/", get(handlers::planner::get))
+        .route("/sections", post(handlers::planner::create_section))
+        .route(
+            "/sections/{id}",
+            patch(handlers::planner::update_section).delete(handlers::planner::delete_section),
+        )
+        .route("/rows", post(handlers::planner::create_row))
+        .route(
+            "/rows/{id}",
+            patch(handlers::planner::update_row).delete(handlers::planner::delete_row),
+        );
 
     let period_routes = Router::new().route(
         "/{id}",
@@ -165,6 +187,8 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/edges", edge_routes)
         .nest("/checklist", checklist_routes)
         .nest("/periods", period_routes)
+        .nest("/tasks", task_routes)
+        .nest("/planner", planner_routes)
         .nest("/canvas", canvas_routes)
         .route_layer(middleware::from_fn_with_state(
             state.clone(),

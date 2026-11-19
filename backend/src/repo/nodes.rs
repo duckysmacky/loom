@@ -8,7 +8,7 @@ use crate::models::node::{
 };
 use crate::models::settings::Settings;
 use crate::repo::active_periods::PeriodSettings;
-use crate::repo::{active_periods, canvas, checklist, edges, pokes};
+use crate::repo::{active_periods, canvas, checklist, edges, planner, pokes};
 
 /// Query target for every node-returning query, all of which read the
 /// `node_rows` view (every derived column in one place) - flat fields only,
@@ -418,6 +418,10 @@ pub async fn update_node(
     // progress columns above, in the same transaction.
     if row.kind != NodeKind::Project {
         checklist::delete_all_for_node(user_id, &mut tx, node_id).await?;
+    }
+    // Tasks belong to projects and studies only.
+    if !matches!(row.kind, NodeKind::Project | NodeKind::Study) {
+        planner::delete_all_for_node(user_id, &mut tx, node_id).await?;
     }
     // Only paths contain nodes: a node that stops being one lets go of them.
     // A path's pokes and periods come from the nodes inside it, so one that

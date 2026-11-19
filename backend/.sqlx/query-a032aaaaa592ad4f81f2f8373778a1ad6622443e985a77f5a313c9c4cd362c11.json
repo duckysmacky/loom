@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE tasks t SET row_id = NULL, start_unit = NULL, updated_at = now()\n        FROM planner_rows r\n        WHERE t.row_id = r.id AND r.id = $2 AND r.user_id = $1\n        RETURNING t.node_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "node_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a032aaaaa592ad4f81f2f8373778a1ad6622443e985a77f5a313c9c4cd362c11"
+}

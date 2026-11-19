@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1 FROM tasks\n            WHERE row_id = $1 AND start_unit < $2::int + $3::int AND start_unit + duration > $2::int\n                AND id IS DISTINCT FROM $4::uuid\n        ) AS \"overlap!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "overlap!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "64a968aab5c44cf8a3ba0a9b7de7b45cdc5241dacb962f6c4dc524dfd4cb2d9a"
+}

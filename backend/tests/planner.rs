@@ -1,0 +1,496 @@
+use axum::body::Body;
+use axum::extract::ConnectInfo;
+use axum::http::{Request, StatusCode, header};
+use http_body_util::BodyExt;
+use loom::app::build_router;
+use loom::state::AppState;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+
+const TEST_JWT_SECRET: &str = "test-only-secret";
+
+const TEST_PEER: std::net::SocketAddr = std::net::SocketAddr::new(
+    std::net::IpAddr::V4(std::net::Ipv4Addr::new(127, 0, 0, 1)),
+    12345,
+);
+
+fn app(pool: PgPool) -> axum::Router {
+    build_router(AppState::new(pool, TEST_JWT_SECRET))
+}
+
+async fn call(
+    app: &axum::Router,
+    token: &str,
+    method: &str,
+    uri: &str,
+    body: Value,
+) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .extension(ConnectInfo(TEST_PEER))
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn signup(app: &axum::Router, email: &str) -> String {
+    let request = Request::builder()
+        .method("POST")
+        .uri("/api/auth/signup")
+        .header(header::CONTENT_TYPE, "application/json")
+        .extension(ConnectInfo(TEST_PEER))
+        .body(Body::from(
+            json!({"email": email, "password": "password123"}).to_string(),
+        ))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    body["access_token"].as_str().unwrap().to_owned()
+}
+
+async fn create_node(app: &axum::Router, token: &str, kind: &str, title: &str) -> String {
+    let (status, body) = call(
+        app,
+        token,
+        "POST",
+        "/api/nodes",
+        json!({"kind": kind, "title": title}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    body["id"].as_str().unwrap().to_owned()
+}
+
+async fn create_row(app: &axum::Router, token: &str, title: &str) -> String {
+    let (status, body) = call(
+        app,
+        token,
+        "POST",
+        "/api/planner/rows",
+        json!({"title": title}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    body["id"].as_str().unwrap().to_owned()
+}
+
+async fn create_task(app: &axum::Router, token: &str, node_id: &str, body: Value) -> Value {
+    let (status, task) = call(
+        app,
+        token,
+        "POST",
+        &format!("/api/nodes/{node_id}/tasks"),
+        body,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{task}");
+    task
+}
+
+async fn planner(app: &axum::Router, token: &str) -> Value {
+    let (status, body) = call(app, token, "GET", "/api/planner", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    body
+}
+
+#[sqlx::test]
+async fn tasks_are_created_placed_and_listed(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "tasks@example.com").await;
+    let project = create_node(&app, &token, "project", "A").await;
+    let study = create_node(&app, &token, "study", "D").await;
+    let row = create_row(&app, &token, "Row 1").await;
+
+    let task = create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": " Release v2.2 ", "duration": 4, "row_id": row, "start_unit": 0,
+               "color": "#a3c9ff", "description": "ship it"}),
+    )
+    .await;
+    assert_eq!(task["title"], "Release v2.2");
+    assert_eq!(task["status"], "not_started");
+    assert_eq!(task["duration"], 4);
+    create_task(&app, &token, &study, json!({"title": "Learn D"})).await;
+
+    let body = planner(&app, &token).await;
+    assert_eq!(body["now_unit"], 0);
+    assert_eq!(body["rows"][0]["title"], "Row 1");
+    let tasks = body["tasks"].as_array().unwrap();
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(tasks[0]["row_id"], row.as_str());
+    assert!(tasks[1]["row_id"].is_null() && tasks[1]["start_unit"].is_null());
+
+    let (status, listed) = call(
+        &app,
+        &token,
+        "GET",
+        &format!("/api/nodes/{project}/tasks"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+}
+
+#[sqlx::test]
+async fn tasks_only_belong_to_projects_and_studies(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "kinds@example.com").await;
+    let idea = create_node(&app, &token, "idea", "idea").await;
+    let path = create_node(&app, &token, "path", "path").await;
+    for node in [&idea, &path] {
+        let (status, _) = call(
+            &app,
+            &token,
+            "POST",
+            &format!("/api/nodes/{node}/tasks"),
+            json!({"title": "t"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    // Moving a task onto an idea is rejected too.
+    let project = create_node(&app, &token, "project", "p").await;
+    let task = create_task(&app, &token, &project, json!({"title": "t"})).await;
+    let (status, _) = call(
+        &app,
+        &token,
+        "PATCH",
+        &format!("/api/tasks/{}", task["id"].as_str().unwrap()),
+        json!({"node_id": idea}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Demoting the project to an idea drops its tasks.
+    let (status, _) = call(
+        &app,
+        &token,
+        "PATCH",
+        &format!("/api/nodes/{project}"),
+        json!({"kind": "idea"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        planner(&app, &token).await["tasks"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[sqlx::test]
+async fn task_input_is_validated(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "validate@example.com").await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    let uri = format!("/api/nodes/{project}/tasks");
+    for body in [
+        json!({"title": "  "}),
+        json!({"title": "t", "duration": 0}),
+        json!({"title": "t", "color": "red"}),
+        json!({"title": "t", "row_id": row}),
+        json!({"title": "t", "start_unit": 2}),
+        json!({"title": "t", "row_id": row, "start_unit": -1}),
+    ] {
+        let (status, _) = call(&app, &token, "POST", &uri, body.clone()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    }
+    for body in [json!({"title": ""}), json!({"title": "   "})] {
+        let (status, _) = call(&app, &token, "POST", "/api/planner/rows", body.clone()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, _) = call(&app, &token, "POST", "/api/planner/sections", body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+}
+
+#[sqlx::test]
+async fn tasks_in_a_row_cannot_overlap(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "overlap@example.com").await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    let other_row = create_row(&app, &token, "Row 2").await;
+    let first = create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "a", "row_id": row, "start_unit": 0, "duration": 4}),
+    )
+    .await;
+    let uri = format!("/api/nodes/{project}/tasks");
+
+    let (status, _) = call(
+        &app,
+        &token,
+        "POST",
+        &uri,
+        json!({"title": "b", "row_id": row, "start_unit": 3, "duration": 2}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // Back to back is fine, and so is the same span in another row.
+    let second = create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "b", "row_id": row, "start_unit": 4, "duration": 2}),
+    )
+    .await;
+    create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "c", "row_id": other_row, "start_unit": 0, "duration": 4}),
+    )
+    .await;
+
+    // Growing the first task into the second is rejected; moving it isn't
+    // checked against itself.
+    let first_uri = format!("/api/tasks/{}", first["id"].as_str().unwrap());
+    let (status, _) = call(&app, &token, "PATCH", &first_uri, json!({"duration": 5})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, body) = call(
+        &app,
+        &token,
+        "PATCH",
+        &first_uri,
+        json!({"start_unit": 0, "duration": 3}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(second["start_unit"], 4);
+}
+
+#[sqlx::test]
+async fn deleting_rows_and_sections_keeps_tasks_and_rows(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "delete@example.com").await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let root_row = create_row(&app, &token, "Root").await;
+    let (_, section) = call(
+        &app,
+        &token,
+        "POST",
+        "/api/planner/sections",
+        json!({"title": "Section 1"}),
+    )
+    .await;
+    let section_id = section["id"].as_str().unwrap();
+    let (status, inner) = call(
+        &app,
+        &token,
+        "POST",
+        "/api/planner/rows",
+        json!({"title": "Inner", "section_id": section_id}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let inner_id = inner["id"].as_str().unwrap();
+    create_task(
+        &app,
+        &token,
+        &project,
+        json!({"title": "t", "row_id": inner_id, "start_unit": 2}),
+    )
+    .await;
+
+    let (status, _) = call(
+        &app,
+        &token,
+        "DELETE",
+        &format!("/api/planner/sections/{section_id}"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let body = planner(&app, &token).await;
+    let rows = body["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["id"], root_row.as_str());
+    assert_eq!(rows[1]["id"], inner_id);
+    assert!(rows[1]["section_id"].is_null());
+    assert_eq!(body["tasks"][0]["row_id"], inner_id);
+
+    let (status, _) = call(
+        &app,
+        &token,
+        "DELETE",
+        &format!("/api/planner/rows/{inner_id}"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let body = planner(&app, &token).await;
+    assert_eq!(body["rows"].as_array().unwrap().len(), 1);
+    assert!(body["tasks"][0]["row_id"].is_null());
+    assert!(body["tasks"][0]["start_unit"].is_null());
+}
+
+#[sqlx::test]
+async fn rows_reorder_and_move_between_sections(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "order@example.com").await;
+    let first = create_row(&app, &token, "Row 1").await;
+    let second = create_row(&app, &token, "Row 2").await;
+    let (_, section) = call(
+        &app,
+        &token,
+        "POST",
+        "/api/planner/sections",
+        json!({"title": "Section 1"}),
+    )
+    .await;
+    let section_id = section["id"].as_str().unwrap();
+
+    let (status, _) = call(
+        &app,
+        &token,
+        "PATCH",
+        &format!("/api/planner/rows/{second}"),
+        json!({"position": 0}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let body = planner(&app, &token).await;
+    assert_eq!(body["rows"][0]["id"], second.as_str());
+
+    let (status, moved) = call(
+        &app,
+        &token,
+        "PATCH",
+        &format!("/api/planner/rows/{first}"),
+        json!({"section_id": section_id, "title": "Renamed"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(moved["section_id"], section_id);
+    assert_eq!(moved["title"], "Renamed");
+
+    let (status, back) = call(
+        &app,
+        &token,
+        "PATCH",
+        &format!("/api/planner/rows/{first}"),
+        json!({"section_id": null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(back["section_id"].is_null());
+}
+
+#[sqlx::test]
+async fn planner_data_is_scoped_to_its_owner(pool: PgPool) {
+    let app = app(pool);
+    let owner = signup(&app, "owner@example.com").await;
+    let intruder = signup(&app, "intruder@example.com").await;
+    let project = create_node(&app, &owner, "project", "p").await;
+    let row = create_row(&app, &owner, "Row 1").await;
+    let (_, section) = call(
+        &app,
+        &owner,
+        "POST",
+        "/api/planner/sections",
+        json!({"title": "Section 1"}),
+    )
+    .await;
+    let section_id = section["id"].as_str().unwrap().to_owned();
+    let task = create_task(
+        &app,
+        &owner,
+        &project,
+        json!({"title": "secret", "row_id": row, "start_unit": 0}),
+    )
+    .await;
+    let task_id = task["id"].as_str().unwrap();
+
+    let body = planner(&app, &intruder).await;
+    assert!(body["tasks"].as_array().unwrap().is_empty());
+    assert!(body["rows"].as_array().unwrap().is_empty());
+    assert!(body["sections"].as_array().unwrap().is_empty());
+
+    let intruder_project = create_node(&app, &intruder, "project", "mine").await;
+    let intruder_row = create_row(&app, &intruder, "Mine").await;
+    let attempts = [
+        ("GET", format!("/api/nodes/{project}/tasks"), Value::Null),
+        (
+            "POST",
+            format!("/api/nodes/{project}/tasks"),
+            json!({"title": "x"}),
+        ),
+        (
+            "PATCH",
+            format!("/api/tasks/{task_id}"),
+            json!({"title": "x"}),
+        ),
+        ("DELETE", format!("/api/tasks/{task_id}"), Value::Null),
+        (
+            "PATCH",
+            format!("/api/planner/rows/{row}"),
+            json!({"title": "x"}),
+        ),
+        ("DELETE", format!("/api/planner/rows/{row}"), Value::Null),
+        (
+            "PATCH",
+            format!("/api/planner/sections/{section_id}"),
+            json!({"title": "x"}),
+        ),
+        (
+            "DELETE",
+            format!("/api/planner/sections/{section_id}"),
+            Value::Null,
+        ),
+        // Their own task can't go into the owner's row, nor their row into the owner's section.
+        (
+            "POST",
+            format!("/api/nodes/{intruder_project}/tasks"),
+            json!({"title": "x", "row_id": row, "start_unit": 5}),
+        ),
+        (
+            "PATCH",
+            format!("/api/planner/rows/{intruder_row}"),
+            json!({"section_id": section_id}),
+        ),
+        (
+            "POST",
+            "/api/planner/rows".to_owned(),
+            json!({"title": "x", "section_id": section_id}),
+        ),
+    ];
+    for (method, uri, body) in attempts {
+        let (status, _) = call(&app, &intruder, method, &uri, body).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{method} {uri}");
+    }
+    // And moving the owner's task onto the intruder's node is a 404 from their side.
+    let (status, _) = call(
+        &app,
+        &owner,
+        "PATCH",
+        &format!("/api/tasks/{task_id}"),
+        json!({"node_id": intruder_project}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let body = planner(&app, &owner).await;
+    assert_eq!(body["tasks"][0]["title"], "secret");
+    assert_eq!(body["rows"][0]["title"], "Row 1");
+    assert_eq!(body["sections"][0]["title"], "Section 1");
+}

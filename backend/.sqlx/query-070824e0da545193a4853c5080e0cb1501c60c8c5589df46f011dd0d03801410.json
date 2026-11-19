@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE planner_rows r SET position = o.index - 1, section_id = $3\n            FROM unnest($2::uuid[]) WITH ORDINALITY AS o(id, index)\n            WHERE r.id = o.id AND r.user_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "070824e0da545193a4853c5080e0cb1501c60c8c5589df46f011dd0d03801410"
+}

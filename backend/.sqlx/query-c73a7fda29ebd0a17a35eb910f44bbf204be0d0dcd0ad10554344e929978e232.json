@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE planner_rows r SET position = r.position\n            + COALESCE((SELECT MAX(position) + 1 FROM planner_rows\n                        WHERE user_id = $1 AND section_id IS NULL), 0)\n        WHERE r.user_id = $1 AND r.section_id = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c73a7fda29ebd0a17a35eb910f44bbf204be0d0dcd0ad10554344e929978e232"
+}

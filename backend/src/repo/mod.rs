@@ -8,6 +8,7 @@ pub mod edges;
 pub mod node_topics;
 pub mod nodes;
 pub mod oauth;
+pub mod planner;
 pub mod pokes;
 pub mod refresh_tokens;
 pub mod settings;

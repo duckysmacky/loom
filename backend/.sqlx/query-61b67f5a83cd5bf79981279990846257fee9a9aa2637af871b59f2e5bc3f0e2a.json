@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE planner_rows SET title = COALESCE($3, title) WHERE id = $2 AND user_id = $1 RETURNING section_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "section_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "planner_rows",
+            "name": "section_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "61b67f5a83cd5bf79981279990846257fee9a9aa2637af871b59f2e5bc3f0e2a"
+}

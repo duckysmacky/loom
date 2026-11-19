@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM tasks t USING nodes n WHERE t.id = $2 AND n.id = t.node_id AND n.user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b1d5ae5b318635bec99887fe942de3a01cdf527829cc950b063e841fa80032d"
+}
