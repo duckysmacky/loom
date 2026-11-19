@@ -85,7 +85,7 @@
 		position: absolute;
 		top: 8px;
 		bottom: 8px;
-		margin-left: 4px;
+		margin-left: 2px;
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
@@ -182,7 +182,8 @@
 		top: 0;
 		right: 0;
 		bottom: 0;
-		width: 8px;
+		width: 16px;
+		max-width: 45%;
 		cursor: ew-resize;
 	}
 

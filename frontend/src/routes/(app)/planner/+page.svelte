@@ -427,15 +427,32 @@
 		viewport.scrollTo({ left: nowX(nowUnit, unitWidth) - visible * 0.3, behavior });
 	}
 
-	// Ctrl+wheel zooms around the pointer; non-passive to stop the page zoom.
+	// Over the chart the wheel scrolls the units sideways (Shift+wheel scrolls
+	// the rows); over the title column it scrolls the rows. Ctrl+wheel zooms
+	// around the pointer. Non-passive to stop the page zoom / native scroll.
 	$effect(() => {
 		if (!viewport) return;
 		const element = viewport;
 		const onWheel = (event: WheelEvent) => {
-			if (!event.ctrlKey) return;
+			const pointerX = event.clientX - element.getBoundingClientRect().left;
+			if (event.ctrlKey) {
+				event.preventDefault();
+				const factor = event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+				zoomTo(unitWidth * factor, pointerX);
+				return;
+			}
+			// Line-based wheels (Firefox) report rows, not pixels.
+			const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+			if (event.shiftKey) {
+				// Some browsers already swap Shift+wheel into deltaX.
+				event.preventDefault();
+				element.scrollTop += (event.deltaY || event.deltaX) * scale;
+				return;
+			}
+			// Title column, or a trackpad's own sideways swipe: scroll natively.
+			if (pointerX < LABEL_COLUMN || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
 			event.preventDefault();
-			const factor = event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
-			zoomTo(unitWidth * factor, event.clientX - element.getBoundingClientRect().left);
+			element.scrollLeft += event.deltaY * scale;
 		};
 		element.addEventListener('wheel', onWheel, { passive: false });
 		return () => element.removeEventListener('wheel', onWheel);
@@ -626,7 +643,7 @@
 										<div
 											class="summary"
 											style:left="{span.start * unitWidth}px"
-											style:width="{(span.end - span.start) * unitWidth}px"
+											style:width="{(span.end - span.start) * unitWidth - 4}px"
 										>
 											{m.planner_section_tasks({ count })}
 										</div>
@@ -731,7 +748,7 @@
 														})
 													: shownStatus(task)}
 												left={spot.start * unitWidth}
-												width={spot.duration * unitWidth - 8}
+												width={spot.duration * unitWidth - 4}
 												{dragging}
 												invalid={dragging && !taskDrag?.valid}
 												highlight={task.id === linkedTask}
@@ -743,7 +760,7 @@
 											<div
 												class={['ghost', { invalid: !dropGhost.valid }]}
 												style:left="{dropGhost.start * unitWidth}px"
-												style:width="{incoming.duration * unitWidth - 8}px"
+												style:width="{incoming.duration * unitWidth - 4}px"
 											></div>
 										{/if}
 									</div>
@@ -753,6 +770,9 @@
 					{/each}
 
 					<div class="now-line" style:left="{LABEL_COLUMN + nowX(nowUnit, unitWidth)}px"></div>
+					<!-- Covers the units under the title column down the whole sheet, so the
+					     Now line slides under it; the sticky child needs a full-size parent. -->
+					<div class="gutter" aria-hidden="true"><div class="gutter-panel"></div></div>
 				</div>
 			</div>
 		{/if}
@@ -918,7 +938,7 @@
 		gap: 6px;
 		padding: 0 10px;
 		background: var(--surface);
-		border-right: var(--border-width-hair) solid var(--line);
+		border-right: var(--border-width) solid var(--frame);
 	}
 
 	.corner {
@@ -980,6 +1000,23 @@
 		pointer-events: none;
 	}
 
+	/* Above the Now line (3), below the title cells (5). */
+	.gutter {
+		position: absolute;
+		inset: 0;
+		z-index: 4;
+		pointer-events: none;
+	}
+
+	.gutter-panel {
+		position: sticky;
+		left: 0;
+		width: var(--label-column);
+		height: 100%;
+		background: var(--surface);
+		border-right: var(--border-width) solid var(--frame);
+	}
+
 	/* One faint line per unit, a stronger one every 5. */
 	.track {
 		position: relative;
@@ -1008,7 +1045,7 @@
 		position: absolute;
 		top: 9px;
 		bottom: 9px;
-		margin-left: 4px;
+		margin-left: 2px;
 		padding: 0 8px;
 		display: flex;
 		align-items: center;
@@ -1128,7 +1165,7 @@
 		position: absolute;
 		top: 8px;
 		bottom: 8px;
-		margin-left: 4px;
+		margin-left: 2px;
 		border: var(--border-width) dashed var(--accent);
 		background: var(--selection-tint);
 		pointer-events: none;
@@ -1142,6 +1179,7 @@
 	.empty {
 		position: sticky;
 		left: 0;
+		z-index: 5;
 		width: fit-content;
 		padding: 28px 18px;
 		display: flex;
