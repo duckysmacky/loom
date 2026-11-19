@@ -34,6 +34,40 @@
 	];
 
 	/** Saves a day count typed into a number field, clamped to its range; junk snaps back. */
+	type PlannerToggle =
+		| 'plannerAutoStatus'
+		| 'plannerActivateNodes'
+		| 'plannerCompleteNodes'
+		| 'plannerPauseNodes'
+		| 'plannerPokeOnComplete';
+	const PLANNER_TOGGLES: { key: PlannerToggle; label: () => string; help: () => string }[] = [
+		{
+			key: 'plannerAutoStatus',
+			label: m.features_planner_auto_status,
+			help: m.features_planner_auto_status_help
+		},
+		{
+			key: 'plannerActivateNodes',
+			label: m.features_planner_activate,
+			help: m.features_planner_activate_help
+		},
+		{
+			key: 'plannerCompleteNodes',
+			label: m.features_planner_complete,
+			help: m.features_planner_complete_help
+		},
+		{
+			key: 'plannerPauseNodes',
+			label: m.features_planner_pause,
+			help: m.features_planner_pause_help
+		},
+		{
+			key: 'plannerPokeOnComplete',
+			label: m.features_planner_poke,
+			help: m.features_planner_poke_help
+		}
+	];
+
 	function saveDays(
 		key: 'staleDays' | 'staleWarnDays',
 		input: HTMLInputElement,
@@ -97,6 +131,46 @@
 				{ value: 'manual', label: m.features_manual() },
 				{ value: 'off', label: m.features_off() }
 			]}
+		/>
+	</div>
+</section>
+
+<section class="settings-section">
+	<h2>{m.features_planner()}</h2>
+	<p class="explain">{m.features_planner_explain()}</p>
+	{#each PLANNER_TOGGLES as toggle (toggle.key)}
+		<div class="settings-row">
+			<label class="toggle">
+				<span>
+					<span class="row-label">{toggle.label()}</span>
+					<span class="row-help">{toggle.help()}</span>
+				</span>
+				<input
+					type="checkbox"
+					checked={prefs[toggle.key]}
+					onchange={(event) => {
+						prefs[toggle.key] = event.currentTarget.checked;
+						savePrefs();
+					}}
+				/>
+			</label>
+		</div>
+	{/each}
+	<div class="settings-row">
+		<span>
+			<span class="row-label">{m.features_planner_unit_label()}</span>
+			<span class="row-help">{m.features_planner_unit_label_help()}</span>
+		</span>
+		<input
+			class="field unit-label"
+			maxlength="24"
+			aria-label={m.features_planner_unit_label()}
+			placeholder={m.features_planner_unit_label_placeholder()}
+			value={prefs.plannerUnitLabel}
+			onchange={(event) => {
+				prefs.plannerUnitLabel = event.currentTarget.value.trim();
+				savePrefs();
+			}}
 		/>
 	</div>
 </section>
@@ -479,5 +553,9 @@
 		border-color: var(--ink);
 		background: var(--ink);
 		color: var(--on-ink);
+	}
+
+	.unit-label {
+		width: 160px;
 	}
 </style>
