@@ -40,6 +40,8 @@
 	--note-fill: #fbe98a;
 	--note-edge: #d9bf3f;
 	--note-ink: #3a3214;
+	/* The planner's Now line: a marker yellow, readable on both sheets. */
+	--now-line: #e0b416;
 
 	--side: #132339;
 	--side-ink: #a8bbd0;
@@ -118,6 +120,7 @@
 	--note-fill: #e3cd62;
 	--note-edge: #b39b2e;
 	--note-ink: #2a2410;
+	--now-line: #f0c93a;
 
 	--side: #0a1322;
 	--side-ink: #92a3b7;

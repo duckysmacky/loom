@@ -2,6 +2,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import { page } from '$app/state';
 	import {
+		CalendarRange,
 		ChartGantt,
 		LayoutDashboard,
 		List,
@@ -25,6 +26,7 @@
 				{ href: '/board/timeline', label: m.nav_timeline(), icon: ChartGantt }
 			]
 		},
+		{ href: '/planner', label: m.nav_planner(), icon: CalendarRange },
 		{ href: '/nodes', label: m.nav_nodes(), icon: List },
 		{ href: '/settings', label: m.nav_settings(), icon: Settings }
 	];

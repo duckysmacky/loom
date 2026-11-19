@@ -53,6 +53,12 @@
 			run: () => goto('/board/timeline')
 		},
 		{
+			id: 'go-planner',
+			label: m.palette_go_to({ page: m.nav_planner() }),
+			hint: m.palette_hint_page(),
+			run: () => goto('/planner')
+		},
+		{
 			id: 'go-nodes',
 			label: m.palette_go_to({ page: m.palette_nodes_ideas() }),
 			hint: m.palette_hint_page(),

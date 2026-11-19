@@ -64,6 +64,7 @@
 	const pageTitles: [string, string][] = [
 		['/dashboard', m.nav_dashboard()],
 		['/board', m.nav_board()],
+		['/planner', m.nav_planner()],
 		['/nodes', m.nav_nodes()],
 		['/settings', m.nav_settings()]
 	];
