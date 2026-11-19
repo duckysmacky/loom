@@ -47,6 +47,8 @@ pub(crate) struct NodeRow {
     pub(crate) path_progress_total: i64,
     pub(crate) archived: bool,
     pub(crate) stale_since: Option<DateTime<Utc>>,
+    pub(crate) task_total: i64,
+    pub(crate) task_done: i64,
 }
 
 impl From<NodeRow> for NodeResponse {
@@ -62,6 +64,10 @@ impl From<NodeRow> for NodeResponse {
         let path_progress = (row.path_progress_total > 0).then_some(Progress {
             done: row.path_progress_done,
             total: row.path_progress_total,
+        });
+        let task_progress = (row.task_total > 0).then_some(Progress {
+            done: row.task_done,
+            total: row.task_total,
         });
         NodeResponse {
             id: row.id,
@@ -91,6 +97,7 @@ impl From<NodeRow> for NodeResponse {
             last_poked_at: row.last_poked_at,
             archived: row.archived,
             stale_since: row.stale_since,
+            task_progress,
         }
     }
 }
@@ -174,7 +181,8 @@ pub async fn list_nodes(
             last_poked_at,
             path_progress_done AS "path_progress_done!",
             path_progress_total AS "path_progress_total!",
-            archived AS "archived!", stale_since
+            archived AS "archived!", stale_since,
+            task_total AS "task_total!", task_done AS "task_done!"
         FROM node_rows
         WHERE user_id = $1
           AND ($2::node_status IS NULL OR status = $2)
@@ -229,7 +237,8 @@ pub async fn get_node(
             last_poked_at,
             path_progress_done AS "path_progress_done!",
             path_progress_total AS "path_progress_total!",
-            archived AS "archived!", stale_since
+            archived AS "archived!", stale_since,
+            task_total AS "task_total!", task_done AS "task_done!"
         FROM node_rows
         WHERE user_id = $1 AND id = $2
         "#,

@@ -188,8 +188,10 @@
 					variant="quiet"
 					icon={ExternalLink}
 					onclick={() => {
+						// Read before closing: the dialog's props go away with it.
+						const nodeId = task.node_id;
 						onclose();
-						openNode(task.node_id);
+						openNode(nodeId);
 					}}>{m.task_open_node()}</Button
 				>
 			{/if}

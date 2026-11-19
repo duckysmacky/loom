@@ -45,6 +45,7 @@
 	import type { UpdateNodeRequest } from '$lib/types/UpdateNodeRequest';
 	import DetailActivePeriods from './DetailActivePeriods.svelte';
 	import DetailChecklist from './DetailChecklist.svelte';
+	import DetailTasks from './DetailTasks.svelte';
 	import DetailConnections from './DetailConnections.svelte';
 	import DetailContains from './DetailContains.svelte';
 	import DetailNotes from './DetailNotes.svelte';
@@ -253,6 +254,9 @@
 					{/if}
 					{#if node.kind === 'project'}
 						<DetailChecklist {node} />
+					{/if}
+					{#if node.kind === 'project' || node.kind === 'study'}
+						<DetailTasks {node} />
 					{/if}
 					<DetailConnections {node} />
 				</div>

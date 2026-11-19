@@ -105,6 +105,8 @@ pub struct NodeResponse {
     /// When the node went stale (untouched past the account's threshold);
     /// `null` while it isn't. Recorded by a sweep, cleared by a fresh poke.
     pub stale_since: Option<DateTime<Utc>>,
+    /// Derived: completed / total planner tasks (projects and studies only).
+    pub task_progress: Option<Progress>,
 }
 
 #[derive(Debug, Deserialize, TS, JsonSchema)]

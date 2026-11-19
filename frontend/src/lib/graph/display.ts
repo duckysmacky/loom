@@ -244,6 +244,9 @@ export function kindChangeLosses(node: NodeResponse, kind: NodeResponse['kind'])
 	if (kind !== 'project' && node.checklist_progress) {
 		losses.push(m.lose_checklist({ count: node.checklist_progress.total }));
 	}
+	if (kind !== 'project' && kind !== 'study' && node.task_progress) {
+		losses.push(m.lose_tasks({ count: node.task_progress.total }));
+	}
 	if (kind !== 'path' && node.container_progress) {
 		losses.push(m.lose_children({ count: node.container_progress.total }));
 	}

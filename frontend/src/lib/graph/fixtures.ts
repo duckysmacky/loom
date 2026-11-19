@@ -33,6 +33,7 @@ export function makeNode(overrides: Partial<NodeResponse> = {}): NodeResponse {
 		last_poked_at: null,
 		archived: false,
 		stale_since: null,
+		task_progress: null,
 		...overrides
 	};
 }

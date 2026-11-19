@@ -145,6 +145,17 @@ async fn tasks_are_created_placed_and_listed(pool: PgPool) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(listed.as_array().unwrap().len(), 1);
+
+    // Node reads carry the task counts.
+    let (_, node) = call(
+        &app,
+        &token,
+        "GET",
+        &format!("/api/nodes/{project}"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(node["task_progress"], json!({"done": 0, "total": 1}));
 }
 
 #[sqlx::test]

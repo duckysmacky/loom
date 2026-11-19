@@ -102,6 +102,10 @@ describe('display helpers', () => {
 			'3 checklist item(s)',
 			'its status and focus tier'
 		]);
+		// Tasks survive project <-> study, not a move to idea or path.
+		const planned = makeNode({ kind: 'study', task_progress: { done: 1, total: 2 } });
+		expect(kindChangeLosses(planned, 'project')).toEqual([]);
+		expect(kindChangeLosses(planned, 'path')).toEqual(['2 planner task(s)']);
 	});
 
 	it('bumps tracked progress by one, never past the total', () => {
