@@ -671,5 +671,7 @@
 	"features_planner_poke_help": "Logs “worked on this”, so planned work keeps nodes from going stale.",
 	"features_planner_unit_label": "Unit name",
 	"features_planner_unit_label_help": "What one planner unit stands for, e.g. “weeks”. Empty shows “units”.",
-	"features_planner_unit_label_placeholder": "units"
+	"features_planner_unit_label_placeholder": "units",
+	"capture_task": "Task",
+	"task_created": "Created task “{title}”"
 }

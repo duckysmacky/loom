@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages';
-	import { Zap } from '@lucide/svelte';
+	import { CalendarRange, Zap } from '@lucide/svelte';
 	import { KIND_ICON } from '$lib/components/KindMark.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
+	import TaskNodeSelect, { openTaskNode } from '$lib/components/TaskNodeSelect.svelte';
 	import TopicToggles from '$lib/components/TopicToggles.svelte';
-	import { nodesApi } from '$lib/api/endpoints';
+	import { goto } from '$app/navigation';
+	import { nodesApi, tasksApi } from '$lib/api/endpoints';
 	import { openNode } from '$lib/navigation';
 	import { graph } from '$lib/stores/graph.svelte';
 	import { prefs } from '$lib/stores/prefs.svelte';
@@ -17,7 +19,9 @@
 	import type { NodeStatus } from '$lib/types/NodeStatus';
 
 	let title = $state('');
-	let kind = $state<NodeKind>('idea');
+	// 'task' captures a planner task (not a node) under a project or study.
+	let kind = $state<NodeKind | 'task'>('idea');
+	let taskNodeId = $state('');
 	let focus = $state<NodeFocus>('secondary');
 	// Only these three make sense straight out of quick capture; anything
 	// else (paused/done/archived) is a status change made later.
@@ -35,19 +39,41 @@
 		focus = prefs.captureFocus;
 		status = 'queued';
 		topicIds = [];
+		taskNodeId = openTaskNode();
 	});
+
+	async function captureTask(trimmed: string) {
+		if (!taskNodeId) return;
+		saving = true;
+		const created = await graph.mutate(() => tasksApi.create(taskNodeId, { title: trimmed }));
+		saving = false;
+		if (created) {
+			overlays.captureOpen = false;
+			notify(m.task_created({ title: created.title }), 'info', {
+				label: m.action_open(),
+				run: () => goto(`/planner?task=${created.id}`)
+			});
+		}
+	}
 
 	async function capture(event: SubmitEvent) {
 		event.preventDefault();
 		const trimmed = title.trim();
 		if (!trimmed) return;
+		if (kind === 'task') return captureTask(trimmed);
+		const nodeKind = kind;
 		saving = true;
 		const created = await graph.mutate(async () => {
 			const node = await nodesApi.create(
 				// Ideas take neither status nor focus; a path's status is derived.
-				kind === 'idea'
-					? { kind, title: trimmed }
-					: { kind, title: trimmed, focus, ...(kind === 'path' ? {} : { status }) }
+				nodeKind === 'idea'
+					? { kind: nodeKind, title: trimmed }
+					: {
+							kind: nodeKind,
+							title: trimmed,
+							focus,
+							...(nodeKind === 'path' ? {} : { status })
+						}
 			);
 			for (const topicId of topicIds) await nodesApi.attachTopic(node.id, topicId);
 			return node;
@@ -91,11 +117,14 @@
 						{ value: 'idea', label: m.kind_idea(), icon: KIND_ICON.idea },
 						{ value: 'project', label: m.kind_project(), icon: KIND_ICON.project },
 						{ value: 'study', label: m.kind_study(), icon: KIND_ICON.study },
-						{ value: 'path', label: m.kind_path(), icon: KIND_ICON.path }
+						{ value: 'path', label: m.kind_path(), icon: KIND_ICON.path },
+						{ value: 'task', label: m.capture_task(), icon: CalendarRange }
 					]}
 				/>
 			</div>
-			{#if kind !== 'idea'}
+			{#if kind === 'task'}
+				<div class="group wide"><TaskNodeSelect bind:value={taskNodeId} /></div>
+			{:else if kind !== 'idea'}
 				<div class="group">
 					<span class="label">{m.field_focus()}</span>
 					<SegmentedControl
@@ -127,12 +156,15 @@
 			{/if}
 		</div>
 
-		<TopicToggles bind:selected={topicIds} />
+		{#if kind !== 'task'}<TopicToggles bind:selected={topicIds} />{/if}
 
 		<div class="actions">
 			<span class="hint">{m.capture_hint()}</span>
-			<Button type="submit" variant="primary" disabled={!title.trim() || saving} icon={Zap}
-				>{m.capture_submit()}</Button
+			<Button
+				type="submit"
+				variant="primary"
+				disabled={!title.trim() || saving || (kind === 'task' && !taskNodeId)}
+				icon={Zap}>{m.capture_submit()}</Button
 			>
 		</div>
 	</form>
@@ -171,6 +203,12 @@
 		flex-direction: column;
 		gap: 8px;
 		align-items: flex-start;
+	}
+
+	.wide {
+		flex: 1;
+		min-width: 220px;
+		align-items: stretch;
 	}
 
 	.actions {

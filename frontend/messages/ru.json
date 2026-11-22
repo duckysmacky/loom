@@ -763,5 +763,7 @@
 	"features_planner_poke_help": "Записывает «работал над этим», чтобы запланированная работа не давала узлам устаревать.",
 	"features_planner_unit_label": "Название единицы",
 	"features_planner_unit_label_help": "Что означает одна единица планировщика, например «недели». Пусто — «ед.».",
-	"features_planner_unit_label_placeholder": "ед."
+	"features_planner_unit_label_placeholder": "ед.",
+	"capture_task": "Задача",
+	"task_created": "Задача «{title}» создана"
 }

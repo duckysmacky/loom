@@ -4,6 +4,7 @@
 	import AccentPicker from '$lib/components/ui/AccentPicker.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
+	import TaskNodeSelect from '$lib/components/TaskNodeSelect.svelte';
 	import { tasksApi } from '$lib/api/endpoints';
 	import { isPlaced, taskEnd, unitLabel } from '$lib/graph/planner';
 	import { taskStatusLabel } from '$lib/i18n';
@@ -49,15 +50,6 @@
 	let status = $state<TaskStatus>(task?.status ?? 'not_started');
 	let saving = $state(false);
 
-	const candidates = $derived(
-		graph.nodes
-			.filter(
-				(node) =>
-					(node.kind === 'project' || node.kind === 'study') &&
-					(!node.archived || node.id === nodeId)
-			)
-			.toSorted((left, right) => left.title.localeCompare(right.title))
-	);
 	const placed = $derived(task ? isPlaced(task) : placement !== null);
 	const statusLocked = $derived(prefs.plannerAutoStatus && placed);
 	const where = $derived.by(() => {
@@ -132,19 +124,7 @@
 		/>
 		<p class="where">{where}</p>
 
-		{#if candidates.length}
-			<label class="group wide">
-				<span class="label">{m.task_node()}</span>
-				<select class="field" bind:value={nodeId}>
-					<option value="" disabled>{m.task_pick_node()}</option>
-					{#each candidates as node (node.id)}
-						<option value={node.id}>{node.title}</option>
-					{/each}
-				</select>
-			</label>
-		{:else}
-			<p class="empty">{m.task_no_nodes()}</p>
-		{/if}
+		<TaskNodeSelect bind:value={nodeId} />
 
 		<div class="row">
 			<label class="group">
@@ -262,15 +242,9 @@
 		resize: vertical;
 	}
 
-	.help,
-	.empty {
+	.help {
 		font: 500 12px/1.35 var(--font-display);
 		color: var(--ink-2);
-	}
-
-	.empty {
-		margin: 0;
-		color: var(--warn);
 	}
 
 	.actions {

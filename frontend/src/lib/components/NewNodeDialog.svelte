@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages';
-	import { Link, Plus } from '@lucide/svelte';
+	import { CalendarRange, Link, Plus } from '@lucide/svelte';
 	import { KIND_ICON } from '$lib/components/KindMark.svelte';
 	import AccentPicker from '$lib/components/ui/AccentPicker.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -8,9 +8,12 @@
 	import DateInput from '$lib/components/ui/DateInput.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
+	import TaskNodeSelect, { openTaskNode } from '$lib/components/TaskNodeSelect.svelte';
 	import TopicToggles from '$lib/components/TopicToggles.svelte';
-	import { checklistApi, edgesApi, nodesApi } from '$lib/api/endpoints';
+	import { goto } from '$app/navigation';
+	import { checklistApi, edgesApi, nodesApi, tasksApi } from '$lib/api/endpoints';
 	import { accentColor, fromDateInput } from '$lib/graph/display';
+	import { unitLabel } from '$lib/graph/planner';
 	import { openNode } from '$lib/navigation';
 	import { graph } from '$lib/stores/graph.svelte';
 	import { prefs } from '$lib/stores/prefs.svelte';
@@ -37,7 +40,10 @@
 		{ kind: 'related', label: m.relation_related() }
 	];
 
-	let kind = $state<NodeKind>('project');
+	// 'task' builds a planner task (not a node) under a project or study.
+	let kind = $state<NodeKind | 'task'>('project');
+	let taskNodeId = $state('');
+	let duration = $state(1);
 	let title = $state('');
 	let notes = $state('');
 	let color = $state<string | null>(null);
@@ -64,9 +70,14 @@
 		links = [];
 		linkKind = 'requires';
 		topicIds = [];
+		taskNodeId = openTaskNode();
+		duration = 1;
 	});
 
-	const committed = $derived(kind !== 'idea');
+	const committed = $derived(kind !== 'idea' && kind !== 'task');
+	const valid = $derived(
+		title.trim() !== '' && (kind !== 'task' || (taskNodeId !== '' && duration >= 1))
+	);
 	const inPath = $derived(links.some((link) => link.kind === 'part_of'));
 	const relations = $derived(
 		RELATIONS.filter((relation) => relation.kind !== 'part_of' || !inPath)
@@ -93,14 +104,37 @@
 		if (linkKind === 'part_of') linkKind = 'requires';
 	}
 
+	async function createTask(trimmed: string) {
+		if (!valid) return;
+		saving = true;
+		const created = await graph.mutate(() =>
+			tasksApi.create(taskNodeId, {
+				title: trimmed,
+				description: notes.trim(),
+				color,
+				duration: Math.round(duration)
+			})
+		);
+		saving = false;
+		if (created) {
+			overlays.newOpen = false;
+			notify(m.task_created({ title: created.title }), 'info', {
+				label: m.action_open(),
+				run: () => goto(`/planner?task=${created.id}`)
+			});
+		}
+	}
+
 	async function create(event: SubmitEvent) {
 		event.preventDefault();
 		const trimmed = title.trim();
 		if (!trimmed) return;
+		if (kind === 'task') return createTask(trimmed);
+		const nodeKind = kind;
 		saving = true;
 		const created = await graph.mutate(async () => {
 			const node = await nodesApi.create({
-				kind,
+				kind: nodeKind,
 				title: trimmed,
 				notes: notes.trim() || null,
 				color,
@@ -155,7 +189,7 @@
 	width={600}
 >
 	<form class="new" onsubmit={create}>
-		<div class="label">{m.new_node()}</div>
+		<div class="label">{kind === 'task' ? m.task_new() : m.new_node()}</div>
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			class="title"
@@ -176,7 +210,8 @@
 						{ value: 'idea', label: m.kind_idea(), icon: KIND_ICON.idea },
 						{ value: 'project', label: m.kind_project(), icon: KIND_ICON.project },
 						{ value: 'study', label: m.kind_study(), icon: KIND_ICON.study },
-						{ value: 'path', label: m.kind_path(), icon: KIND_ICON.path }
+						{ value: 'path', label: m.kind_path(), icon: KIND_ICON.path },
+						{ value: 'task', label: m.capture_task(), icon: CalendarRange }
 					]}
 				/>
 			</div>
@@ -186,7 +221,15 @@
 			</div>
 		</div>
 
-		{#if committed}
+		{#if kind === 'task'}
+			<div class="row">
+				<div class="group wide task-node"><TaskNodeSelect bind:value={taskNodeId} /></div>
+				<label class="group">
+					<span class="label">{m.task_duration({ unit: unitLabel(prefs.plannerUnitLabel) })}</span>
+					<input class="field number" type="number" min="1" max="1000" bind:value={duration} />
+				</label>
+			</div>
+		{:else if committed}
 			<div class="row">
 				{#if kind !== 'path'}
 					<div class="group">
@@ -226,9 +269,12 @@
 		{/if}
 
 		<label class="group wide">
-			<span class="label">{m.field_notes()}</span>
-			<textarea class="field" rows="3" placeholder={m.notes_placeholder()} bind:value={notes}
-			></textarea>
+			<span class="label">{kind === 'task' ? m.task_description() : m.field_notes()}</span>
+			<textarea
+				class="field"
+				rows="3"
+				placeholder={kind === 'task' ? m.task_description_placeholder() : m.notes_placeholder()}
+				bind:value={notes}></textarea>
 		</label>
 
 		{#if kind === 'project'}
@@ -258,44 +304,46 @@
 			</div>
 		{/if}
 
-		<div class="group wide">
-			<span class="label">{m.field_connections()}</span>
-			{#if links.length}
-				<div class="chips">
-					{#each links as link, index (`${link.kind}-${link.targetId}`)}
-						{@const target = graph.nodeById.get(link.targetId)}
-						<Chip
-							label="{RELATIONS.find((relation) => relation.kind === link.kind)
-								?.label} · {target?.title}"
-							color={target ? accentColor(target) : null}
-							onremove={() => (links = links.filter((_, other) => other !== index))}
-						/>
-					{/each}
+		{#if kind !== 'task'}
+			<div class="group wide">
+				<span class="label">{m.field_connections()}</span>
+				{#if links.length}
+					<div class="chips">
+						{#each links as link, index (`${link.kind}-${link.targetId}`)}
+							{@const target = graph.nodeById.get(link.targetId)}
+							<Chip
+								label="{RELATIONS.find((relation) => relation.kind === link.kind)
+									?.label} · {target?.title}"
+								color={target ? accentColor(target) : null}
+								onremove={() => (links = links.filter((_, other) => other !== index))}
+							/>
+						{/each}
+					</div>
+				{/if}
+				<div class="link-row">
+					<select class="field" aria-label={m.field_relation()} bind:value={linkKind}>
+						{#each relations as relation (relation.kind)}
+							<option value={relation.kind}>{relation.label}</option>
+						{/each}
+					</select>
+					<select class="field target" aria-label={m.field_node()} bind:value={linkTarget}>
+						<option value="">{m.pick_node()}</option>
+						{#each candidates as candidate (candidate.id)}
+							<option value={candidate.id}>{candidate.title}</option>
+						{/each}
+					</select>
+					<Button variant="quiet" onclick={addLink} disabled={!linkTarget} icon={Link}
+						>{m.action_add()}</Button
+					>
 				</div>
-			{/if}
-			<div class="link-row">
-				<select class="field" aria-label={m.field_relation()} bind:value={linkKind}>
-					{#each relations as relation (relation.kind)}
-						<option value={relation.kind}>{relation.label}</option>
-					{/each}
-				</select>
-				<select class="field target" aria-label={m.field_node()} bind:value={linkTarget}>
-					<option value="">{m.pick_node()}</option>
-					{#each candidates as candidate (candidate.id)}
-						<option value={candidate.id}>{candidate.title}</option>
-					{/each}
-				</select>
-				<Button variant="quiet" onclick={addLink} disabled={!linkTarget} icon={Link}
-					>{m.action_add()}</Button
-				>
 			</div>
-		</div>
 
-		<TopicToggles bind:selected={topicIds} />
+			<TopicToggles bind:selected={topicIds} />
+		{/if}
 
 		<div class="actions">
 			<span class="hint">{m.esc_to_close()}</span>
-			<Button type="submit" variant="primary" disabled={!title.trim() || saving} icon={Plus}
+			<Button type="submit" variant="primary" disabled={!valid || saving} icon={Plus}
 				>{m.action_create()}</Button
 			>
 		</div>
@@ -345,6 +393,11 @@
 
 	textarea {
 		resize: vertical;
+	}
+
+	.task-node {
+		flex: 1;
+		min-width: 240px;
 	}
 
 	.number {
