@@ -576,7 +576,8 @@
 
 	.fill-striped {
 		background: repeating-linear-gradient(135deg, var(--bar) 0 6px, #fff 6px 12px);
-		color: var(--ink);
+		/* Stripes are always light-on-white, so the text can't follow the theme's ink. */
+		color: #000;
 	}
 
 	.fill-outline {
