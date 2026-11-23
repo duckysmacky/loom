@@ -3,7 +3,7 @@
 A flexible manager for everything you're building, studying, and dreaming up.
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
-![version](https://img.shields.io/badge/version-1.4.2-blue)
+[![Version](https://img.shields.io/github/v/release/duckysmacky/loom?include_prereleases&label=version)](https://github.com/duckysmacky/loom/releases)
 
 ## Table of contents
 
