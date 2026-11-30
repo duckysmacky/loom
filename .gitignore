@@ -1,8 +1,7 @@
 .context/
+.worktrees/
 
-graphify-out/.graphify_*
-graphify-out/cache
+graphify-out/
 
 .env
 
-.worktrees/
