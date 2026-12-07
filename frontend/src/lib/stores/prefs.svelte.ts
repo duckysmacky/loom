@@ -270,6 +270,7 @@ export async function loadSettings() {
 		// The cache is only for first paint. Preserve edits made while GET was in flight,
 		// then let the account values replace any older cached values.
 		const localChanges = dirtyKeys();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch set, never rendered
 		const keepLocal = new Set<keyof Prefs>(localChanges);
 		if (migrate) {
 			for (const key of remoteKeys) {
