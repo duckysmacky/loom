@@ -149,6 +149,7 @@
 	"filter_show_archived": "Show archived",
 	"filter_clear": "Clear",
 	"filter_note": "filters persist across all three views",
+	"filters_toggle": "Filters",
 	"timeline_range": "{from} – {to}",
 	"timeline_since": "since {from}",
 	"zoom_out": "Zoom out",

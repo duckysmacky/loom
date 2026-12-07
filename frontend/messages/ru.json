@@ -202,6 +202,7 @@
 	"filter_show_archived": "Показывать архивные",
 	"filter_clear": "Сбросить",
 	"filter_note": "фильтры общие для всех трёх видов",
+	"filters_toggle": "Фильтры",
 	"timeline_range": "{from} – {to}",
 	"timeline_since": "с {from}",
 	"zoom_out": "Уменьшить",

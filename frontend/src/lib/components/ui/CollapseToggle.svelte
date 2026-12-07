@@ -33,6 +33,13 @@
 		cursor: pointer;
 	}
 
+	@media (pointer: coarse) {
+		.collapse-toggle {
+			min-width: 32px;
+			min-height: 32px;
+		}
+	}
+
 	.collapse-toggle:hover {
 		border-color: var(--ink-2);
 		color: var(--ink);

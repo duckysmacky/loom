@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages';
 	import { graph } from '$lib/stores/graph.svelte';
-	import { boardFilters, clearBoardFilters } from '$lib/stores/filters.svelte';
+	import {
+		activeBoardFilterCount,
+		boardFilters,
+		clearBoardFilters
+	} from '$lib/stores/filters.svelte';
 	import { focusLabel, kindLabel, statusLabel } from '$lib/i18n';
 
 	type ListKey = 'kinds' | 'statuses' | 'focuses' | 'topicIds';
@@ -54,13 +58,7 @@
 			}))
 		)
 	);
-	const anyActive = $derived(
-		activeChips.length > 0 ||
-			boardFilters.search !== '' ||
-			boardFilters.showArchived ||
-			boardFilters.showIdeas ||
-			!boardFilters.showDone
-	);
+	const anyActive = $derived(activeBoardFilterCount() > 0);
 </script>
 
 <div class="filter-bar">
@@ -226,5 +224,56 @@
 	.note {
 		font: 600 11.5px/1 var(--font-display);
 		color: var(--ink-2);
+	}
+
+	@media (max-width: 700px) {
+		.filter-bar {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 8px;
+		}
+
+		.search {
+			grid-column: 1 / -1;
+			width: 100%;
+			padding: 10px 12px;
+		}
+
+		summary {
+			padding: 12px;
+			font-size: 13px;
+		}
+
+		/* Right-column menus open leftwards so they stay on screen. */
+		.menu:nth-of-type(even) .options {
+			left: auto;
+			right: 0;
+		}
+
+		.options label {
+			padding: 11px 8px;
+			font-size: 14px;
+		}
+
+		.archived {
+			grid-column: 1 / -1;
+			padding: 10px 2px;
+			font-size: 13.5px;
+		}
+
+		.archived input {
+			width: 18px;
+			height: 18px;
+		}
+
+		.chip,
+		.clear {
+			padding: 10px 11px;
+			text-align: left;
+		}
+
+		.note {
+			display: none;
+		}
 	}
 </style>
