@@ -266,6 +266,11 @@
 			border-top: var(--border-width-hair) solid var(--side-line);
 		}
 
+		/* The keyboard resizes the page: give its room back while typing. */
+		:global(body:has(:is(input:not([type='checkbox'], [type='radio']), textarea):focus)) .sidebar {
+			display: none;
+		}
+
 		.brand,
 		.items > li.desktop-only {
 			display: none;

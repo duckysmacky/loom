@@ -675,7 +675,7 @@
 	@media (max-width: 760px) {
 		.detail {
 			top: 0;
-			max-height: 100vh;
+			max-height: 100dvh;
 			width: 100vw;
 		}
 
@@ -686,6 +686,91 @@
 		.side {
 			border-left: none;
 			border-top: var(--border-width-hair) solid var(--line);
+		}
+	}
+
+	/* Phones: a full-screen sheet. Status, kind, focus and poking come first,
+	   then the content, then the rest of the side column. */
+	@media (max-width: 700px) {
+		.detail {
+			inset: 0;
+			transform: none;
+			width: 100%;
+			height: 100dvh;
+			border: none;
+			overscroll-behavior: contain;
+			animation: sheet-up var(--normal) var(--ease);
+		}
+
+		header {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			padding: 6px 16px 12px;
+			gap: 6px;
+			background: var(--surface);
+		}
+
+		.close {
+			width: 44px;
+			height: 44px;
+			margin-right: -12px;
+			font-size: 19px;
+		}
+
+		.title {
+			font-size: 21px;
+		}
+
+		.columns {
+			display: flex;
+			flex-direction: column;
+			gap: 16px;
+			padding: 16px 0 calc(32px + env(safe-area-inset-bottom));
+		}
+
+		.side,
+		.actions {
+			display: contents;
+		}
+
+		.side > :global(*),
+		.actions > :global(*) {
+			order: 3;
+			margin-inline: 16px;
+		}
+
+		.side > .control:has(select),
+		.side > .control:has(:global(.segmented)),
+		.actions > .poke-row {
+			order: 1;
+		}
+
+		.actions :global(.button) {
+			width: auto;
+		}
+
+		.main {
+			order: 2;
+			padding: 20px 16px;
+			gap: 22px;
+			border-block: var(--border-width-hair) solid var(--line);
+		}
+
+		.poke-row :global(.button) {
+			flex: 1;
+			min-height: 40px;
+		}
+
+		.progress {
+			flex-wrap: wrap;
+		}
+	}
+
+	@keyframes sheet-up {
+		from {
+			transform: translateY(24px);
+			opacity: 0;
 		}
 	}
 </style>

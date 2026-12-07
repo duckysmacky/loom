@@ -210,7 +210,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
-		max-height: 85vh;
+		max-height: 85dvh;
 		overflow-y: auto;
 	}
 
