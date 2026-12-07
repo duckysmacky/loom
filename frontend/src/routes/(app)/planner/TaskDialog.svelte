@@ -6,7 +6,7 @@
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import TaskNodeSelect from '$lib/components/TaskNodeSelect.svelte';
 	import { tasksApi } from '$lib/api/endpoints';
-	import { isPlaced, taskEnd, unitLabel } from '$lib/graph/planner';
+	import { isPlaced, unitLabel } from '$lib/graph/planner';
 	import { taskStatusLabel } from '$lib/i18n';
 	import { openNode } from '$lib/navigation';
 	import { graph } from '$lib/stores/graph.svelte';
@@ -17,7 +17,8 @@
 
 	/**
 	 * Create or edit one task. A new task can come with a placement (the cell
-	 * double-clicked on the chart); without one it starts unplaced.
+	 * double-clicked on the chart); without one it starts unplaced. The row and
+	 * start fields place it without dragging (the way to schedule on touch).
 	 */
 	let {
 		task,
@@ -48,28 +49,28 @@
 	let duration = $state(task?.duration ?? 1);
 	// svelte-ignore state_referenced_locally
 	let status = $state<TaskStatus>(task?.status ?? 'not_started');
+	// svelte-ignore state_referenced_locally
+	let rowId = $state(task?.row_id ?? placement?.rowId ?? '');
+	// svelte-ignore state_referenced_locally
+	let start = $state(task?.start_unit ?? placement?.start ?? 0);
 	let saving = $state(false);
 
-	const placed = $derived(task ? isPlaced(task) : placement !== null);
+	const placed = $derived(rowId !== '');
 	const statusLocked = $derived(prefs.plannerAutoStatus && placed);
 	const where = $derived.by(() => {
-		if (task && isPlaced(task)) {
-			const row = rows.find((candidate) => candidate.id === task.row_id);
-			return m.task_placement({
-				span: m.planner_span({ from: task.start_unit, to: taskEnd(task) }),
-				row: row?.title ?? ''
-			});
-		}
-		if (placement) {
-			const row = rows.find((candidate) => candidate.id === placement.rowId);
-			return m.task_placement({
-				span: m.planner_span({ from: placement.start, to: placement.start + duration }),
-				row: row?.title ?? ''
-			});
-		}
-		return m.task_not_placed();
+		if (!placed) return m.task_not_placed();
+		const row = rows.find((candidate) => candidate.id === rowId);
+		return m.task_placement({
+			span: m.planner_span({ from: start, to: start + duration }),
+			row: row?.title ?? ''
+		});
 	});
-	const valid = $derived(title.trim() !== '' && nodeId !== '' && duration >= 1);
+	const valid = $derived(
+		title.trim() !== '' &&
+			nodeId !== '' &&
+			duration >= 1 &&
+			(!placed || (typeof start === 'number' && start >= 0))
+	);
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
@@ -80,16 +81,14 @@
 			description,
 			color,
 			duration: Math.round(duration),
+			row_id: placed ? rowId : null,
+			start_unit: placed ? Math.round(start) : null,
 			...(statusLocked ? {} : { status })
 		};
 		const saved = await graph.mutate(() =>
 			task
 				? tasksApi.update(task.id, { ...fields, node_id: nodeId })
-				: tasksApi.create(nodeId, {
-						...fields,
-						row_id: placement?.rowId ?? null,
-						start_unit: placement?.start ?? null
-					})
+				: tasksApi.create(nodeId, fields)
 		);
 		saving = false;
 		if (saved) onclose();
@@ -140,6 +139,24 @@
 				</select>
 				{#if statusLocked}<span class="help">{m.task_status_auto()}</span>{/if}
 			</label>
+		</div>
+
+		<div class="row">
+			<label class="group">
+				<span class="label">{m.task_row()}</span>
+				<select class="field" bind:value={rowId}>
+					<option value="">{m.task_not_placed()}</option>
+					{#each rows as row (row.id)}
+						<option value={row.id}>{row.title}</option>
+					{/each}
+				</select>
+			</label>
+			{#if placed}
+				<label class="group">
+					<span class="label">{m.task_start({ unit: unitLabel(prefs.plannerUnitLabel) })}</span>
+					<input class="field number" type="number" min="0" max="10000" bind:value={start} />
+				</label>
+			{/if}
 		</div>
 
 		<div class="group">

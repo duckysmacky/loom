@@ -187,6 +187,12 @@
 		cursor: ew-resize;
 	}
 
+	@media (pointer: coarse) {
+		.resize {
+			width: 24px;
+		}
+	}
+
 	.resize:hover {
 		background: color-mix(in srgb, currentColor 18%, transparent);
 	}

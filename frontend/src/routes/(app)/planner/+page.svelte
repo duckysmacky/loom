@@ -38,12 +38,14 @@
 	import type { PlannerRowResponse } from '$lib/types/PlannerRowResponse';
 	import type { PlannerSectionResponse } from '$lib/types/PlannerSectionResponse';
 	import type { TaskResponse } from '$lib/types/TaskResponse';
+	import { phone } from '$lib/stores/ui.svelte';
 	import PlannerTask from './PlannerTask.svelte';
 	import TaskDialog from './TaskDialog.svelte';
 	import UnplacedTasks, { TASK_DRAG_TYPE } from './UnplacedTasks.svelte';
 
 	/** Width of the row-title column, which stays put while the units scroll. */
-	const LABEL_COLUMN = 220;
+	// Narrower on phones so the chart keeps most of the width.
+	const LABEL_COLUMN = $derived(phone.current ? 116 : 220);
 	const ZOOM_STEP = 1.25;
 	const MAX_NOW = 10_000;
 	const ROW_DRAG_TYPE = 'application/x-loom-planner-row';
@@ -606,7 +608,9 @@
 										m.planner_section_title()
 									)}
 									<span class="count">{count}</span>
-									<span class="actions">
+									<!-- Keeps the title field in edit mode while its actions are tapped (touch shows them only then). -->
+									<!-- svelte-ignore a11y_no_static_element_interactions -->
+									<span class="actions" onmousedown={(event) => event.preventDefault()}>
 										<button
 											type="button"
 											class="icon-button"
@@ -698,7 +702,9 @@
 											}}><Icon icon={GripVertical} glyph="⠿" always /></span
 										>
 										{@render titleCell('row', row.id, row.title, m.planner_row_title())}
-										<span class="actions">
+										<!-- Keeps the title field in edit mode while its actions are tapped (touch shows them only then). -->
+										<!-- svelte-ignore a11y_no_static_element_interactions -->
+										<span class="actions" onmousedown={(event) => event.preventDefault()}>
 											<button
 												type="button"
 												class="icon-button"
@@ -889,7 +895,7 @@
 	.workspace {
 		display: flex;
 		min-height: 300px;
-		height: calc(100vh - 230px);
+		height: calc(100dvh - 230px);
 		border: var(--border-width) solid var(--line);
 		background: var(--surface);
 	}
@@ -1134,10 +1140,17 @@
 		pointer-events: none;
 	}
 
-	.label-cell:hover .actions,
 	.actions:focus-within {
 		opacity: 1;
 		pointer-events: auto;
+	}
+
+	/* Hover only where it is real: a tap's sticky hover would put the actions under the finger. */
+	@media (hover: hover) {
+		.label-cell:hover .actions {
+			opacity: 1;
+			pointer-events: auto;
+		}
 	}
 
 	.icon-button {
@@ -1236,6 +1249,64 @@
 	@media (max-width: 900px) {
 		.hint {
 			display: none;
+		}
+	}
+
+	/* No hover on touch: a row's actions show while its title is being edited. */
+	@media (hover: none) {
+		/* While a title is being edited its actions sit below the field, not over it:
+		   the column is narrow on phones. */
+		.label-cell:has(.title-edit) {
+			flex-wrap: wrap;
+			align-content: center;
+			padding-block: 6px;
+		}
+
+		.label-cell:has(.title-edit) .actions {
+			position: static;
+			transform: none;
+			opacity: 1;
+			pointer-events: auto;
+		}
+
+		.actions :global(.icon-button) {
+			min-width: 30px;
+			min-height: 30px;
+			justify-content: center;
+		}
+	}
+
+	@media (max-width: 700px) {
+		.page {
+			padding: 12px;
+			gap: 10px;
+		}
+
+		/* One swipeable row instead of three wrapped ones. */
+		.toolbar {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+			margin: 0 -12px;
+			padding: 0 12px;
+		}
+
+		.toolbar > :global(*) {
+			flex: none;
+		}
+
+		.tool {
+			min-width: 40px;
+			height: 40px;
+		}
+
+		.zoom {
+			min-width: 0;
+		}
+
+		.workspace {
+			position: relative;
+			height: calc(100dvh - 250px);
 		}
 	}
 </style>
