@@ -192,3 +192,17 @@ select.field {
 	clip: rect(0 0 0 0);
 	white-space: nowrap;
 }
+
+/* Touch phones: no grey tap flash, and 16px text fields so iOS doesn't zoom in on focus
+   (component styles set smaller sizes, hence !important). */
+@media (max-width: 700px) and (pointer: coarse) {
+	* {
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	input:not([type='checkbox'], [type='radio'], [type='range']),
+	select,
+	textarea {
+		font-size: 16px !important;
+	}
+}
