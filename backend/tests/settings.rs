@@ -104,6 +104,7 @@ async fn get_returns_defaults_for_a_new_account(pool: PgPool) {
     assert_eq!(body["track_active_periods"], true);
     assert_eq!(body["canvas_snap_to_grid"], false);
     assert_eq!(body["canvas_snap_step"], 0.5);
+    assert_eq!(body["onboarding_done"], false);
 }
 
 #[sqlx::test]
@@ -114,6 +115,7 @@ async fn patch_merges_only_the_sent_keys(pool: PgPool) {
         json!({"theme": "dark"}),
         json!({"density": "compact"}),
         json!({"canvas_snap_to_grid": true, "canvas_snap_step": 0.125}),
+        json!({"onboarding_done": true}),
     ] {
         let (status, _) = send(&app, req("PATCH", "/api/settings", changes, Some(&token))).await;
         assert_eq!(status, StatusCode::OK);
@@ -124,6 +126,7 @@ async fn patch_merges_only_the_sent_keys(pool: PgPool) {
     assert_eq!(body["stale_days"], 14);
     assert_eq!(body["canvas_snap_to_grid"], true);
     assert_eq!(body["canvas_snap_step"], 0.125);
+    assert_eq!(body["onboarding_done"], true);
 }
 
 #[sqlx::test]
