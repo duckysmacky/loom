@@ -13,6 +13,7 @@
 	import { matchesBoardFilters } from '$lib/stores/filters.svelte';
 	import { graph } from '$lib/stores/graph.svelte';
 	import { prefs, savePrefs } from '$lib/stores/prefs.svelte';
+	import { phone } from '$lib/stores/ui.svelte';
 	import type { NodeResponse } from '$lib/types/NodeResponse';
 
 	/**
@@ -78,8 +79,14 @@
 							archived={node.archived}
 							staleSince={node.stale_since}
 						/>
-						<button type="button" class="place" onclick={() => onplace(node.id)}
-							>{m.unplaced_place()}</button
+						<button
+							type="button"
+							class="place"
+							onclick={() => {
+								onplace(node.id);
+								// The phone sheet covers the canvas: get out of the way to show the result.
+								if (phone.current) toggle();
+							}}>{m.unplaced_place()}</button
 						>
 					</li>
 				{:else}
@@ -212,6 +219,57 @@
 	.place:hover {
 		border-color: var(--ink);
 		color: var(--ink);
+	}
+
+	/* Phones: a chip over the canvas that opens a bottom sheet. */
+	@media (max-width: 700px) {
+		.unplaced {
+			position: absolute;
+			top: 10px;
+			left: 10px;
+			z-index: 6;
+			border: var(--border-width-hair) solid var(--line);
+		}
+
+		.tab {
+			writing-mode: horizontal-tb;
+			padding: 12px;
+			border-right: none;
+		}
+
+		.unplaced.expanded {
+			inset: auto 0 0;
+			width: auto;
+			min-width: 0;
+			max-width: none;
+			height: 62%;
+			flex-direction: column;
+			border: none;
+			border-top: var(--border-width) solid var(--frame);
+			animation: rise-in var(--normal) var(--ease);
+		}
+
+		.expanded .tab {
+			border-bottom: var(--border-width-hair) solid var(--line);
+			text-align: left;
+		}
+
+		.head {
+			display: none;
+		}
+
+		.field {
+			padding: 10px 12px;
+		}
+
+		.list li {
+			padding: 6px 6px 6px 10px;
+		}
+
+		.place {
+			min-height: 36px;
+			padding: 0 12px;
+		}
 	}
 
 	.list li.none {

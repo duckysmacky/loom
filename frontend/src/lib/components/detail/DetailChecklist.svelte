@@ -195,6 +195,15 @@
 		opacity: 0;
 	}
 
+	/* No hover on touch: always visible and finger-sized. */
+	@media (hover: none) {
+		.remove {
+			opacity: 0.7;
+			min-width: 32px;
+			min-height: 32px;
+		}
+	}
+
 	.item:hover .remove,
 	.remove:focus-visible {
 		opacity: 1;

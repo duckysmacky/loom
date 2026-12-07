@@ -35,6 +35,20 @@ export function matchesOrganizedFilters(node: NodeResponse): boolean {
 	);
 }
 
+/** How many filters differ from the defaults (each picked value counts once). */
+export function activeBoardFilterCount(): number {
+	return (
+		boardFilters.kinds.length +
+		boardFilters.statuses.length +
+		boardFilters.focuses.length +
+		boardFilters.topicIds.length +
+		Number(boardFilters.search !== '') +
+		Number(boardFilters.showArchived) +
+		Number(boardFilters.showIdeas) +
+		Number(!boardFilters.showDone)
+	);
+}
+
 export function clearBoardFilters() {
 	boardFilters.search = '';
 	boardFilters.kinds = [];

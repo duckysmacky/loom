@@ -300,4 +300,30 @@ The translucent fill stacks, so deeper nesting reads darker. -->
 	.drop-after {
 		box-shadow: 3px 0 0 var(--accent);
 	}
+
+	@media (max-width: 700px) {
+		.path-box {
+			width: 100%;
+			min-width: 0;
+			padding: 0 10px 10px;
+		}
+
+		.inside > * {
+			width: 100%;
+		}
+
+		.head {
+			flex-wrap: wrap;
+			row-gap: 8px;
+		}
+
+		.title {
+			flex: 1;
+		}
+
+		.progress {
+			flex: 1 0 100%;
+			margin-left: 0;
+		}
+	}
 </style>

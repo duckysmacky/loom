@@ -10,11 +10,15 @@
 	} from '$lib/graph/edgeStyle';
 	import { CANVAS_NODE_HEIGHT, CANVAS_NODE_WIDTH } from '$lib/graph/layout';
 	import { prefs, savePrefs, type Prefs } from '$lib/stores/prefs.svelte';
+	import { phone } from '$lib/stores/ui.svelte';
 
 	let { zoom, onaddnote }: { zoom: number; onaddnote: () => void } = $props();
 
 	const flow = useSvelteFlow();
 	const initialized = useNodesInitialized();
+
+	// Phones start with the legend folded away so it doesn't cover the canvas.
+	let legendOpen = $state(!phone.current);
 
 	const MIN_ZOOM_PERCENT = 1;
 	const MAX_ZOOM_PERCENT = 200;
@@ -58,54 +62,64 @@
 </script>
 
 <Panel position="bottom-left">
-	<button type="button" class="add-note" title={m.controls_add_note()} onclick={onaddnote}
-		>{m.controls_note()}</button
-	>
-	<div class="controls">
-		<button type="button" aria-label={m.zoom_out()} onclick={() => flow.zoomOut()}>−</button>
-		<label class="zoom">
-			<input
-				type="text"
-				inputmode="numeric"
-				aria-label={m.controls_zoom_percent()}
-				bind:value={zoomDraft}
-				onkeydown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-				onblur={applyZoom}
-			/>%
-		</label>
-		<button type="button" aria-label={m.zoom_in()} onclick={() => flow.zoomIn()}>+</button>
-		<button type="button" class="fit" onclick={() => flow.fitView({ duration: 300 })}
-			>{m.action_fit()}</button
+	<div class="stack">
+		<button type="button" class="add-note" title={m.controls_add_note()} onclick={onaddnote}
+			>{m.controls_note()}</button
 		>
-		<button
-			type="button"
-			class="snap"
-			aria-pressed={prefs.canvasSnapToGrid}
-			title={m.controls_snap_to_grid()}
-			onclick={() => {
-				prefs.canvasSnapToGrid = !prefs.canvasSnapToGrid;
-				savePrefs();
-			}}>{m.controls_snap_to_grid()}</button
-		>
-		<label class="snap-step">
-			{m.controls_snap_step()}
-			<select
-				aria-label={m.controls_snap_step_label()}
-				value={prefs.canvasSnapStep}
-				disabled={!prefs.canvasSnapToGrid}
-				onchange={(event) => {
-					prefs.canvasSnapStep = Number(event.currentTarget.value) as Prefs['canvasSnapStep'];
-					savePrefs();
-				}}
+		<div class="controls">
+			<button type="button" aria-label={m.zoom_out()} onclick={() => flow.zoomOut()}>−</button>
+			<label class="zoom">
+				<input
+					type="text"
+					inputmode="numeric"
+					aria-label={m.controls_zoom_percent()}
+					bind:value={zoomDraft}
+					onkeydown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+					onblur={applyZoom}
+				/>%
+			</label>
+			<button type="button" aria-label={m.zoom_in()} onclick={() => flow.zoomIn()}>+</button>
+			<button type="button" class="fit" onclick={() => flow.fitView({ duration: 300 })}
+				>{m.action_fit()}</button
 			>
-				<option value={2}>{m.snap_step_2()}</option>
-				<option value={1}>{m.snap_step_1()}</option>
-				<option value={0.5}>{m.snap_step_half()}</option>
-				<option value={0.25}>{m.snap_step_quarter()}</option>
-				<option value={0.125}>{m.snap_step_eighth()}</option>
-			</select>
-		</label>
-		<span class="hint">{m.controls_hint()}</span>
+			<button
+				type="button"
+				class="snap"
+				aria-pressed={prefs.canvasSnapToGrid}
+				title={m.controls_snap_to_grid()}
+				onclick={() => {
+					prefs.canvasSnapToGrid = !prefs.canvasSnapToGrid;
+					savePrefs();
+				}}>{m.controls_snap_to_grid()}</button
+			>
+			<label class="snap-step">
+				{m.controls_snap_step()}
+				<select
+					aria-label={m.controls_snap_step_label()}
+					value={prefs.canvasSnapStep}
+					disabled={!prefs.canvasSnapToGrid}
+					onchange={(event) => {
+						prefs.canvasSnapStep = Number(event.currentTarget.value) as Prefs['canvasSnapStep'];
+						savePrefs();
+					}}
+				>
+					<option value={2}>{m.snap_step_2()}</option>
+					<option value={1}>{m.snap_step_1()}</option>
+					<option value={0.5}>{m.snap_step_half()}</option>
+					<option value={0.25}>{m.snap_step_quarter()}</option>
+					<option value={0.125}>{m.snap_step_eighth()}</option>
+				</select>
+			</label>
+			<span class="hint">{m.controls_hint()}</span>
+			{#if phone.current}
+				<button
+					type="button"
+					class="legend-toggle"
+					aria-pressed={legendOpen}
+					onclick={() => (legendOpen = !legendOpen)}>{m.controls_edges()}</button
+				>
+			{/if}
+		</div>
 	</div>
 </Panel>
 
@@ -133,17 +147,19 @@
 	</div>
 {/snippet}
 
-<Panel position="bottom-right">
-	<div class="legend">
-		<div class="label">{m.controls_edges()}</div>
-		{@render edgeEntry('requires_unmet', m.legend_requires_unmet())}
-		{@render edgeEntry('requires_met', m.legend_requires_met())}
-		<div class="entry"><span class="swatch path-box"></span>{m.legend_path_box()}</div>
-		{@render edgeEntry('precedes', m.legend_precedes())}
-		{@render edgeEntry('related', m.legend_related())}
-		<div class="entry"><span class="swatch annotation"></span>{m.legend_arrow()}</div>
-	</div>
-</Panel>
+{#if legendOpen || !phone.current}
+	<Panel position={phone.current ? 'top-right' : 'bottom-right'}>
+		<div class="legend">
+			<div class="label">{m.controls_edges()}</div>
+			{@render edgeEntry('requires_unmet', m.legend_requires_unmet())}
+			{@render edgeEntry('requires_met', m.legend_requires_met())}
+			<div class="entry"><span class="swatch path-box"></span>{m.legend_path_box()}</div>
+			{@render edgeEntry('precedes', m.legend_precedes())}
+			{@render edgeEntry('related', m.legend_related())}
+			<div class="entry"><span class="swatch annotation"></span>{m.legend_arrow()}</div>
+		</div>
+	</Panel>
+{/if}
 
 <style>
 	.controls,
@@ -268,8 +284,42 @@
 	}
 
 	@media (max-width: 700px) {
-		.hint {
+		.hint,
+		.snap,
+		.snap-step {
 			display: none;
+		}
+
+		/* One thumb-sized row: note, zoom, fit, legend. */
+		.stack {
+			display: flex;
+			gap: 6px;
+		}
+
+		.add-note {
+			margin-bottom: 0;
+			height: 40px;
+			padding: 0 12px;
+		}
+
+		.controls {
+			padding: 0 4px;
+			gap: 4px;
+		}
+
+		button,
+		.zoom input {
+			min-width: 36px;
+			height: 36px;
+		}
+
+		.fit,
+		.legend-toggle {
+			padding: 0 10px;
+		}
+
+		.legend-toggle[aria-pressed='true'] {
+			border-color: var(--ink);
 		}
 	}
 </style>

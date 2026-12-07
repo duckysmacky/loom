@@ -442,4 +442,105 @@
 		font: 600 12px/1 var(--font-display);
 		color: var(--ink-2);
 	}
+
+	/* Phones: each row becomes a card - title and kind first, links, tags and actions below. */
+	@media (max-width: 700px) {
+		.page {
+			padding: 12px;
+			gap: 12px;
+		}
+
+		.filters {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 8px;
+		}
+
+		.filter {
+			min-width: 0;
+		}
+
+		.filter select {
+			flex: 1;
+			min-width: 0;
+			padding: 11px 8px 11px 2px;
+		}
+
+		.sort {
+			margin-left: 0;
+		}
+
+		.table-wrap {
+			overflow: visible;
+			background: none;
+			border: none;
+		}
+
+		table,
+		tbody {
+			display: block;
+			min-width: 0;
+		}
+
+		thead {
+			display: none;
+		}
+
+		tbody {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		tbody tr {
+			position: relative;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8px 12px;
+			padding: 12px 14px 12px 30px;
+			background: var(--surface);
+			border: var(--border-width-hair) solid var(--line);
+		}
+
+		tbody tr:last-child td,
+		td {
+			display: block;
+			width: auto;
+			padding: 0;
+			border: none;
+		}
+
+		.dot-col {
+			position: absolute;
+			left: 14px;
+			top: 18px;
+		}
+
+		td:nth-child(2) {
+			flex: 1 0 100%;
+		}
+
+		.sub {
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+		}
+
+		/* Empty cells ("no links", no tags) are noise on a small card. */
+		.links-col:has(span.link),
+		.tags-col:has(.tags:empty) {
+			display: none;
+		}
+
+		.action-col {
+			margin-left: auto;
+		}
+
+		.empty {
+			flex: 1;
+		}
+	}
 </style>

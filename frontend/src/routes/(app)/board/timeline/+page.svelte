@@ -22,6 +22,7 @@
 	import { graph } from '$lib/stores/graph.svelte';
 	import { prefs } from '$lib/stores/prefs.svelte';
 	import { notifyError } from '$lib/stores/toasts.svelte';
+	import { phone } from '$lib/stores/ui.svelte';
 	import type { ActivePeriodResponse } from '$lib/types/ActivePeriodResponse';
 	import type { NodeFocus } from '$lib/types/NodeFocus';
 	import type { NodeResponse } from '$lib/types/NodeResponse';
@@ -29,7 +30,8 @@
 	import type { PokeResponse } from '$lib/types/PokeResponse';
 
 	/** Width of the node-name column, which stays fixed while the time axis scrolls. */
-	const NAME_COLUMN = 240;
+	// Narrower on phones so the chart keeps most of the width.
+	const NAME_COLUMN = $derived(phone.current ? 128 : 240);
 	const ZOOM_STEP = 1.25;
 	/** Narrower bars show no label. */
 	const MIN_LABEL_WIDTH = 44;
@@ -222,7 +224,7 @@
 	const dayLabel = (time: number) => new Date(time).getDate();
 </script>
 
-<div class="page" style={timelineVars}>
+<div class="page" style={timelineVars} style:--name-column="{NAME_COLUMN}px">
 	<div class="toolbar">
 		<button type="button" aria-label={m.zoom_out()} onclick={() => zoomTo(pxPerDay / ZOOM_STEP)}
 			>−</button
@@ -327,19 +329,23 @@
 		</div>
 	</div>
 
-	<div class="legend">
-		{#each LEGEND_TIERS as [tier, label] (tier)}
-			<span><span class="swatch look tier-{tier} fill-{styles[tier].fill}"></span>{label()}</span>
-		{/each}
-		<span><span class="swatch look tier-primary mark-done"></span>{m.legend_done()}</span>
-		<span><span class="swatch look tier-primary mark-blocked"></span>{m.legend_blocked()}</span>
-		{#if styles.show_paused}
-			<span><span class="swatch look ghost"></span>{m.legend_paused()}</span>
-		{/if}
-		<span><span class="tick"></span>{m.legend_poke()}</span>
-		<span><span class="today-mark"></span>{m.legend_today()}</span>
-		<span class="note">{m.legend_history()}</span>
-	</div>
+	<!-- Folded on phones; always open (summary hidden) on larger screens. -->
+	<details class="legend-wrap" open={!phone.current}>
+		<summary>{m.legend_toggle()}</summary>
+		<div class="legend">
+			{#each LEGEND_TIERS as [tier, label] (tier)}
+				<span><span class="swatch look tier-{tier} fill-{styles[tier].fill}"></span>{label()}</span>
+			{/each}
+			<span><span class="swatch look tier-primary mark-done"></span>{m.legend_done()}</span>
+			<span><span class="swatch look tier-primary mark-blocked"></span>{m.legend_blocked()}</span>
+			{#if styles.show_paused}
+				<span><span class="swatch look ghost"></span>{m.legend_paused()}</span>
+			{/if}
+			<span><span class="tick"></span>{m.legend_poke()}</span>
+			<span><span class="today-mark"></span>{m.legend_today()}</span>
+			<span class="note">{m.legend_history()}</span>
+		</div>
+	</details>
 
 	{#if notStarted.length}
 		<section class="not-started">
@@ -406,7 +412,7 @@
 	.viewport {
 		position: relative;
 		overflow: auto;
-		max-height: calc(100vh - 290px);
+		max-height: calc(100dvh - 290px);
 		min-height: 260px;
 		background: var(--surface);
 		border: var(--border-width) solid var(--line);
@@ -440,7 +446,7 @@
 		position: sticky;
 		left: 0;
 		z-index: 2;
-		width: 240px;
+		width: var(--name-column);
 		flex: none;
 		display: flex;
 		align-items: center;
@@ -724,9 +730,57 @@
 		color: var(--ink-2);
 	}
 
+	.legend-wrap > summary {
+		display: none;
+	}
+
 	@media (max-width: 700px) {
+		.page {
+			padding: 12px;
+		}
+
 		.hint {
 			display: none;
+		}
+
+		.toolbar button {
+			min-width: 40px;
+			height: 40px;
+		}
+
+		.zoom {
+			min-width: 0;
+			flex: 1;
+		}
+
+		.viewport {
+			max-height: calc(100dvh - 300px);
+		}
+
+		.name {
+			padding: 10px;
+			gap: 7px;
+		}
+
+		.meta {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.legend-wrap > summary {
+			display: block;
+			width: fit-content;
+			padding: 10px 0;
+			font: 700 11px/1 var(--font-mono);
+			letter-spacing: 0.1em;
+			text-transform: uppercase;
+			color: var(--ink-2);
+			cursor: pointer;
+		}
+
+		.note {
+			margin-left: 0;
 		}
 	}
 </style>

@@ -11,6 +11,7 @@
 	import { taskStatusLabel } from '$lib/i18n';
 	import { graph } from '$lib/stores/graph.svelte';
 	import { prefs, savePrefs } from '$lib/stores/prefs.svelte';
+	import { phone } from '$lib/stores/ui.svelte';
 	import type { TaskResponse } from '$lib/types/TaskResponse';
 
 	/** Tasks not on the chart yet. Drag one onto a row to schedule it. */
@@ -73,7 +74,15 @@
 						ondragend={() => ondrag(null)}
 					>
 						<span class="swatch" style:background={taskColor(task, node)}></span>
-						<button type="button" class="row-main" onclick={() => onopen(task)}>
+						<button
+							type="button"
+							class="row-main"
+							onclick={() => {
+								// The phone sheet covers the chart: close it so the placed task shows.
+								if (phone.current) toggle();
+								onopen(task);
+							}}
+						>
 							<span class="title">{task.title}</span>
 							<span class="meta"
 								>{node?.title ?? ''} · {taskStatusLabel(task.status)} · {task.duration}</span
@@ -209,5 +218,47 @@
 		cursor: default;
 		font: 500 12px/1.3 var(--font-display);
 		color: var(--ink-2);
+	}
+
+	/* Phones: a chip over the chart that opens a bottom sheet. */
+	@media (max-width: 700px) {
+		.unplaced {
+			position: absolute;
+			right: 10px;
+			bottom: 10px;
+			z-index: 8;
+			border: var(--border-width-hair) solid var(--line);
+		}
+
+		.tab {
+			writing-mode: horizontal-tb;
+			padding: 12px;
+			border-right: none;
+		}
+
+		.unplaced.expanded {
+			inset: auto 0 0;
+			width: auto;
+			min-width: 0;
+			max-width: none;
+			height: 70%;
+			flex-direction: column;
+			border: none;
+			border-top: var(--border-width) solid var(--frame);
+			animation: rise-in var(--normal) var(--ease);
+		}
+
+		.expanded .tab {
+			border-bottom: var(--border-width-hair) solid var(--line);
+			text-align: left;
+		}
+
+		.hint {
+			display: none;
+		}
+
+		.row-main {
+			min-height: 40px;
+		}
 	}
 </style>

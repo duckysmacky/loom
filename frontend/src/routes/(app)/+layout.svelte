@@ -132,4 +132,11 @@
 			flex-direction: column;
 		}
 	}
+
+	/* Phones: room for the fixed bottom tab bar. */
+	@media (max-width: 700px) {
+		.main {
+			padding-bottom: calc(57px + env(safe-area-inset-bottom));
+		}
+	}
 </style>

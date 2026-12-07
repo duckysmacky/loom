@@ -273,4 +273,14 @@
 		cursor: default;
 		color: var(--ink-2);
 	}
+
+	@media (max-width: 700px) {
+		.key {
+			display: none;
+		}
+
+		.results {
+			max-height: 60dvh;
+		}
+	}
 </style>

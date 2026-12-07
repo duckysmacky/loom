@@ -299,6 +299,13 @@ borderStyle(): line = kind (dotted when paused), colour = status. -->
 		color: var(--accent);
 	}
 
+	@media (pointer: coarse) {
+		.bump {
+			min-width: 36px;
+			min-height: 32px;
+		}
+	}
+
 	.bump:not(:disabled):hover {
 		border-color: var(--accent);
 	}

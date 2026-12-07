@@ -28,9 +28,12 @@
 		<Button variant="quiet" icon={Plus} onclick={() => (overlays.newOpen = true)}
 			>{m.topbar_new()}</Button
 		>
-		<Button variant="accent" onclick={() => (overlays.captureOpen = true)}>
-			<Icon icon={Zap} glyph="+" /><span class="capture-label">{m.quick_capture()}</span>
-		</Button>
+		<!-- On phones quick capture lives in the bottom tab bar. -->
+		<span class="capture">
+			<Button variant="accent" onclick={() => (overlays.captureOpen = true)}>
+				<Icon icon={Zap} glyph="+" /><span class="capture-label">{m.quick_capture()}</span>
+			</Button>
+		</span>
 		<div class="account">
 			<button
 				type="button"
@@ -160,11 +163,31 @@
 		background: var(--surface-2);
 	}
 
+	.capture {
+		display: contents;
+	}
+
 	@media (max-width: 700px) {
 		.topbar {
-			padding: 10px 14px;
+			padding: 8px 12px;
 			gap: 10px;
-			position: static;
+		}
+
+		.title {
+			flex: 1;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.capture {
+			display: none;
+		}
+
+		.avatar {
+			width: 36px;
+			height: 36px;
 		}
 
 		.search {
@@ -179,11 +202,17 @@
 
 		.search {
 			flex: 0 0 auto;
-			padding: 9px 10px;
+			order: 1;
+			width: 40px;
+			height: 40px;
+			justify-content: center;
+			padding: 0;
 		}
 
-		.capture-label {
-			display: none;
+		.actions {
+			margin-left: 0;
+			order: 2;
+			gap: 8px;
 		}
 	}
 

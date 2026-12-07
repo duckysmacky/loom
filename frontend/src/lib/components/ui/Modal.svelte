@@ -28,7 +28,7 @@
 <dialog
 	bind:this={dialog}
 	aria-label={label}
-	style:width="min({width}px, calc(100vw - 32px))"
+	style:--modal-width="{width}px"
 	{onclose}
 	onclick={(event) => event.target === dialog && onclose()}
 >
@@ -37,6 +37,7 @@
 
 <style>
 	dialog {
+		width: min(var(--modal-width), calc(100vw - 32px));
 		padding: 0;
 		border: var(--border-width) solid var(--frame);
 		background: var(--surface);
@@ -46,6 +47,30 @@
 
 	dialog[open] {
 		animation: rise-in var(--normal) var(--ease);
+	}
+
+	/* Phones: a bottom sheet within thumb reach. */
+	@media (max-width: 700px) {
+		dialog {
+			width: 100%;
+			max-width: 100%;
+			max-height: 92dvh;
+			margin: auto 0 0;
+			border-width: var(--border-width) 0 0;
+			padding-bottom: env(safe-area-inset-bottom);
+			overscroll-behavior: contain;
+		}
+
+		dialog[open] {
+			animation: sheet-up var(--normal) var(--ease);
+		}
+	}
+
+	@keyframes sheet-up {
+		from {
+			transform: translateY(40px);
+			opacity: 0;
+		}
 	}
 
 	dialog::backdrop {

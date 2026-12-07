@@ -273,4 +273,23 @@
 		padding-top: 12px;
 		border-top: var(--border-width-hair) solid var(--line);
 	}
+
+	/* Phones: one full-width column, cards only as tall as their content. */
+	@media (max-width: 700px) {
+		.page {
+			--card-w: 100%;
+			--card-h: auto;
+			padding: 14px 12px;
+		}
+
+		.group-by {
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+
+		.row,
+		.row > * {
+			width: 100%;
+		}
+	}
 </style>

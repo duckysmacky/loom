@@ -19,6 +19,9 @@
 	let editing = $state(untrack(() => data.note.body === ''));
 	let draft = $state('');
 
+	// Touch has no reliable double-tap: a tap on an already-selected note edits it.
+	let tappedWhileSelected = false;
+
 	function startEditing() {
 		draft = note.body;
 		editing = true;
@@ -69,8 +72,14 @@
 			canvas_height: Math.round(params.height)
 		})}
 />
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="sticky" class:selected ondblclick={startEditing}>
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+<div
+	class="sticky"
+	class:selected
+	ondblclick={startEditing}
+	onpointerdown={(event) => (tappedWhileSelected = selected && event.pointerType !== 'mouse')}
+	onclick={() => tappedWhileSelected && !editing && startEditing()}
+>
 	{#if editing}
 		<textarea
 			class="nodrag nowheel"
@@ -170,5 +179,15 @@
 
 	.remove:hover {
 		opacity: 1;
+	}
+
+	@media (hover: none) {
+		.selected .remove {
+			opacity: 0.6;
+			min-width: 32px;
+			min-height: 32px;
+			top: 0;
+			right: 0;
+		}
 	}
 </style>

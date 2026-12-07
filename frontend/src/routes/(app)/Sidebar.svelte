@@ -9,10 +9,12 @@
 		Network,
 		Rows3,
 		Settings,
-		Spline
+		Spline,
+		Zap
 	} from '@lucide/svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import { prefs } from '$lib/stores/prefs.svelte';
+	import { overlays } from '$lib/stores/ui.svelte';
 
 	const destinations = [
 		{ href: '/dashboard', label: m.nav_dashboard(), icon: LayoutDashboard },
@@ -58,7 +60,7 @@
 
 	<ul class="items">
 		{#each destinations as destination (destination.href)}
-			<li>
+			<li class:desktop-only={destination.href === '/settings'}>
 				<!-- NavItem: icon (accent when active), or in glyph style a square
 				marker filled with accent when active. -->
 				<a
@@ -87,6 +89,19 @@
 					</ul>
 				{/if}
 			</li>
+			{#if destination.href === '/board'}
+				<!-- Phone bottom bar only: quick capture sits in the middle, under the thumb. -->
+				<li class="capture-slot">
+					<button
+						type="button"
+						class="capture"
+						aria-label={m.quick_capture()}
+						onclick={() => (overlays.captureOpen = true)}
+					>
+						<Icon icon={Zap} glyph="+" size={20} />
+					</button>
+				</li>
+			{/if}
 		{/each}
 	</ul>
 
@@ -189,6 +204,10 @@
 		font-weight: 700;
 	}
 
+	.capture-slot {
+		display: none;
+	}
+
 	.hints {
 		margin: auto 18px 0;
 		border: var(--border-width-hair) dashed var(--side-line);
@@ -232,6 +251,76 @@
 		.items ul,
 		.hints {
 			display: none;
+		}
+	}
+
+	/* Phones: a bottom tab bar within thumb reach, quick capture in the middle. */
+	@media (max-width: 700px) {
+		.sidebar {
+			position: fixed;
+			inset: auto 0 0;
+			z-index: 30;
+			overflow: visible;
+			padding: 0 0 env(safe-area-inset-bottom);
+			border-bottom: none;
+			border-top: var(--border-width-hair) solid var(--side-line);
+		}
+
+		/* The keyboard resizes the page: give its room back while typing. */
+		:global(body:has(:is(input:not([type='checkbox'], [type='radio']), textarea):focus)) .sidebar {
+			display: none;
+		}
+
+		.brand,
+		.items > li.desktop-only {
+			display: none;
+		}
+
+		.items {
+			flex: 1;
+			gap: 0;
+		}
+
+		.items > li {
+			flex: 1;
+			display: flex;
+			justify-content: center;
+		}
+
+		.item {
+			flex: 1;
+			flex-direction: column;
+			justify-content: center;
+			gap: 4px;
+			min-height: 56px;
+			padding: 6px 2px;
+			font-size: 11px;
+		}
+
+		.item :global(.lucide) {
+			width: 20px;
+			height: 20px;
+		}
+
+		.item.active {
+			background: none;
+			box-shadow: inset 0 2px 0 var(--accent);
+		}
+
+		.capture-slot {
+			display: flex;
+			align-items: center;
+		}
+
+		.capture {
+			width: 48px;
+			height: 48px;
+			display: grid;
+			place-items: center;
+			border: none;
+			background: var(--accent);
+			color: var(--on-accent);
+			font: 700 22px/1 var(--font-mono);
 		}
 	}
 </style>

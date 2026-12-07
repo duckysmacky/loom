@@ -225,4 +225,25 @@
 		font: 500 10.5px/1 var(--font-mono);
 		color: var(--ink-2);
 	}
+
+	/* Phones: no keyboard hints, a full-width submit, and the kind picker fits without icons. */
+	@media (max-width: 700px) {
+		.hint {
+			display: none;
+		}
+
+		.actions :global(.button) {
+			flex: 1;
+			min-height: 44px;
+		}
+
+		.group:has(> .label + :global(.segmented)) {
+			min-width: 0;
+			max-width: 100%;
+		}
+
+		.row :global(.segmented .lucide) {
+			display: none;
+		}
+	}
 </style>

@@ -31,6 +31,9 @@
 <style>
 	.segmented {
 		display: inline-flex;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
 		background: var(--chip);
 		padding: 3px;
 	}
@@ -41,7 +44,9 @@
 		gap: 6px;
 		border: none;
 		background: none;
+		flex: none;
 		padding: 7px 13px;
+		white-space: nowrap;
 		font: 600 12px/1 var(--font-display);
 		color: var(--ink-2);
 		transition:
