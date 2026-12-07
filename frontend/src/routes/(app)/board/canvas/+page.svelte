@@ -739,6 +739,20 @@
 		);
 	}
 
+	@media (pointer: coarse) {
+		.canvas :global(.svelte-flow__handle) {
+			width: 16px;
+			height: 16px;
+		}
+	}
+
+	@media (max-width: 700px) {
+		.canvas-row {
+			position: relative;
+			min-height: 0;
+		}
+	}
+
 	.canvas :global(.svelte-flow__node:focus-visible) {
 		outline: 2px solid var(--accent);
 	}
