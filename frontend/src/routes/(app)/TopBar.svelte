@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages';
-	import { LogOut, Plus, Search, Settings, Zap } from '@lucide/svelte';
+	import { Compass, LogOut, Plus, Search, Settings, Zap } from '@lucide/svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import { prefs } from '$lib/stores/prefs.svelte';
@@ -47,6 +47,13 @@
 					<div class="email">{session.user?.email}</div>
 					<a href="/settings" onclick={() => (menuOpen = false)}
 						><Icon icon={Settings} />{m.nav_settings()}</a
+					>
+					<button
+						type="button"
+						onclick={() => {
+							menuOpen = false;
+							overlays.tourOpen = true;
+						}}><Icon icon={Compass} />{m.tour_take()}</button
 					>
 					<button type="button" onclick={logout}><Icon icon={LogOut} />{m.sign_out()}</button>
 				</div>

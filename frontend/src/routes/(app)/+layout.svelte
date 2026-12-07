@@ -5,13 +5,14 @@
 	import CommandPalette from '$lib/components/CommandPalette.svelte';
 	import NodeDetail from '$lib/components/detail/NodeDetail.svelte';
 	import NewNodeDialog from '$lib/components/NewNodeDialog.svelte';
+	import Onboarding from '$lib/components/Onboarding.svelte';
 	import QuickCapture from '$lib/components/QuickCapture.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
 	import { overlays } from '$lib/stores/ui.svelte';
 	import { fade } from 'svelte/transition';
 	import { ms } from '$lib/motion';
 	import { graph } from '$lib/stores/graph.svelte';
-	import { loadSettings, syncState } from '$lib/stores/prefs.svelte';
+	import { loadSettings, prefs, syncState } from '$lib/stores/prefs.svelte';
 	import { session } from '$lib/stores/session.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import TopBar from './TopBar.svelte';
@@ -24,9 +25,15 @@
 	});
 
 	// Account settings load once signed in, and again when the tab regains
-	// focus so a change made on another device shows up.
+	// focus so a change made on another device shows up. The tour waits for
+	// the account's answer so a fresh browser doesn't show it to a returning user.
+	let tourChecked = false;
 	$effect(() => {
-		if (session.user) loadSettings();
+		if (!session.user) return void (tourChecked = false);
+		loadSettings().then(() => {
+			if (!tourChecked && !prefs.onboardingDone) overlays.tourOpen = true;
+			tourChecked = true;
+		});
 	});
 
 	// Saving settings re-sweeps staleness server-side (it can pause nodes or
@@ -96,6 +103,7 @@
 	<QuickCapture />
 	<NewNodeDialog />
 	<CommandPalette />
+	<Onboarding />
 	<Toaster />
 {/if}
 
