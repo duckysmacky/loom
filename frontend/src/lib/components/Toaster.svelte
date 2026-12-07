@@ -80,4 +80,22 @@
 		font-size: 11px;
 		padding: 0;
 	}
+
+	@media (max-width: 700px) {
+		.toaster {
+			left: 12px;
+			right: 12px;
+			bottom: calc(68px + env(safe-area-inset-bottom));
+			max-width: none;
+		}
+
+		.toast {
+			align-items: center;
+		}
+
+		button {
+			min-width: 36px;
+			min-height: 36px;
+		}
+	}
 </style>
