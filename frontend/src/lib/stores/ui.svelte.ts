@@ -1,10 +1,11 @@
 import { MediaQuery } from 'svelte/reactivity';
 
-/** App-wide overlay state: command palette, quick-capture and new-node modals. */
+/** App-wide overlay state: command palette, quick-capture and new-node modals, onboarding tour. */
 export const overlays = $state({
 	paletteOpen: false,
 	captureOpen: false,
-	newOpen: false
+	newOpen: false,
+	tourOpen: false
 });
 
 /** Phone layout: matches the `max-width: 700px` breakpoint used in component styles. */

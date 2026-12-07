@@ -91,6 +91,8 @@ export type Prefs = {
 	plannerUnitWidth: number;
 	/** Planner sections the user collapsed (this browser only). */
 	collapsedPlannerSections: Record<string, boolean>;
+	/** The onboarding tour was finished or skipped. */
+	onboardingDone: boolean;
 };
 
 /** Views where paths expand and collapse, each remembering its own state. */
@@ -151,7 +153,8 @@ const DEFAULTS: Prefs = {
 	plannerPokeOnComplete: true,
 	plannerUnitLabel: '',
 	plannerUnitWidth: 48,
-	collapsedPlannerSections: {}
+	collapsedPlannerSections: {},
+	onboardingDone: false
 };
 
 function loadPrefs(): Prefs {

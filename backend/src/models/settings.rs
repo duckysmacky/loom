@@ -333,6 +333,8 @@ pub struct Settings {
     pub planner_poke_on_complete: bool,
     /// Name of a planner unit shown on the chart (e.g. "weeks"); empty = generic.
     pub planner_unit_label: String,
+    /// The onboarding tour was finished or skipped.
+    pub onboarding_done: bool,
 }
 
 impl Default for Settings {
@@ -374,6 +376,7 @@ impl Default for Settings {
             planner_pause_nodes: false,
             planner_poke_on_complete: true,
             planner_unit_label: String::new(),
+            onboarding_done: false,
         }
     }
 }
