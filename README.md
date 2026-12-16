@@ -163,6 +163,8 @@ not calendar dates:
 - Drag a task to move it (across rows too), drag its right edge to resize,
   double-click an empty cell to add one. Unscheduled tasks wait in the
   side panel until you drag them onto a row.
+- Ctrl-click tasks on the chart to select several, or Shift-click for a whole
+  range, then drag them as one block, set their status or color, or delete them.
 - The same project can come back as several tasks ("Release v2.2" now,
   "Release v2.3" later) without rewiring edges or flipping statuses.
 - The yellow **Now line** marks the current unit; drag it as time passes.

@@ -112,10 +112,13 @@ pub fn build_router(state: AppState) -> Router {
         patch(handlers::checklist::update).delete(handlers::checklist::delete),
     );
 
-    let task_routes = Router::new().route(
-        "/{id}",
-        patch(handlers::planner::update_task).delete(handlers::planner::delete_task),
-    );
+    let task_routes = Router::new()
+        .route("/", patch(handlers::planner::update_tasks))
+        .route("/delete", post(handlers::planner::delete_tasks))
+        .route(
+            "/{id}",
+            patch(handlers::planner::update_task).delete(handlers::planner::delete_task),
+        );
 
     let planner_routes = Router::new()
         .route("/", get(handlers::planner::get))

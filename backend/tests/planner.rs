@@ -779,3 +779,184 @@ async fn dashboard_lists_active_tasks(pool: PgPool) {
     let (_, body) = call(&app, &other, "GET", "/api/dashboard", Value::Null).await;
     assert!(body["active_tasks"].as_array().unwrap().is_empty());
 }
+
+/// `(title, row_id, start_unit, status, color)` of every task, sorted by title.
+async fn task_state(app: &axum::Router, token: &str) -> Vec<[Value; 5]> {
+    let body = planner(app, token).await;
+    let mut tasks: Vec<_> = body["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|task| {
+            ["title", "row_id", "start_unit", "status", "color"].map(|key| task[key].clone())
+        })
+        .collect();
+    tasks.sort_by_key(|task| task[0].as_str().unwrap().to_owned());
+    tasks
+}
+
+#[sqlx::test]
+async fn tasks_move_as_a_group(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "group@example.com").await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    let mut ids = Vec::new();
+    for (title, start) in [("a", 0), ("b", 2), ("c", 8)] {
+        let body = json!({"title": title, "row_id": row, "start_unit": start, "duration": 2});
+        ids.push(create_task(&app, &token, &project, body).await["id"].clone());
+    }
+
+    // "a" lands on the spot "b" leaves in the same request.
+    let (status, body) = call(
+        &app,
+        &token,
+        "PATCH",
+        "/api/tasks",
+        json!({"tasks": [
+            {"id": ids[0], "start_unit": 2},
+            {"id": ids[1], "start_unit": 4},
+        ]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body[0]["start_unit"], 2);
+    assert_eq!(body[1]["start_unit"], 4);
+
+    let before = task_state(&app, &token).await;
+    let missing = "00000000-0000-0000-0000-000000000000";
+    let rejected = [
+        // "b" would run into "c", which stays put.
+        (
+            json!([{"id": ids[0], "start_unit": 5}, {"id": ids[1], "start_unit": 7}]),
+            StatusCode::BAD_REQUEST,
+        ),
+        // The two would overlap each other.
+        (
+            json!([{"id": ids[0], "start_unit": 20}, {"id": ids[1], "start_unit": 21}]),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            json!([{"id": ids[0], "start_unit": 20}, {"id": ids[0], "start_unit": 30}]),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            json!([{"id": ids[0], "start_unit": 20}, {"id": missing, "start_unit": 30}]),
+            StatusCode::NOT_FOUND,
+        ),
+        // Auto status is on, so a placed task's status isn't hand-editable.
+        (
+            json!([{"id": ids[0], "color": "#a3c9ff"}, {"id": ids[2], "status": "in_progress"}]),
+            StatusCode::BAD_REQUEST,
+        ),
+    ];
+    for (tasks, expected) in rejected {
+        let body = json!({ "tasks": tasks });
+        let (status, _) = call(&app, &token, "PATCH", "/api/tasks", body.clone()).await;
+        assert_eq!(status, expected, "{body}");
+        assert_eq!(task_state(&app, &token).await, before, "{body}");
+    }
+
+    let (status, _) = call(
+        &app,
+        &token,
+        "POST",
+        "/api/tasks/delete",
+        json!({"task_ids": [ids[0], missing]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(task_state(&app, &token).await, before);
+}
+
+#[sqlx::test]
+async fn group_changes_run_the_automations_once(pool: PgPool) {
+    let app = app(pool);
+    let token = signup(&app, "once@example.com").await;
+    patch_settings(&app, &token, json!({"planner_auto_status": false})).await;
+    let project = create_node(&app, &token, "project", "p").await;
+    let row = create_row(&app, &token, "Row 1").await;
+    let mut ids = Vec::new();
+    for start in 0..4 {
+        let body = json!({"title": format!("t{start}"), "row_id": row, "start_unit": start});
+        ids.push(create_task(&app, &token, &project, body).await["id"].clone());
+    }
+
+    let (status, body) = call(
+        &app,
+        &token,
+        "PATCH",
+        "/api/tasks",
+        json!({"tasks": [
+            {"id": ids[0], "status": "completed", "color": "#a3c9ff"},
+            {"id": ids[1], "status": "completed", "color": "#a3c9ff"},
+        ]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body[1]["color"], "#a3c9ff");
+    assert_eq!(
+        count(&app, &token, &format!("/api/nodes/{project}/pokes")).await,
+        1
+    );
+    assert_ne!(node_status(&app, &token, &project).await, "done");
+
+    // Only completed tasks are left once the open ones are gone.
+    let (status, _) = call(
+        &app,
+        &token,
+        "POST",
+        "/api/tasks/delete",
+        json!({"task_ids": [ids[2], ids[3]]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(task_state(&app, &token).await.len(), 2);
+    assert_eq!(node_status(&app, &token, &project).await, "done");
+}
+
+#[sqlx::test]
+async fn group_changes_are_scoped_to_their_owner(pool: PgPool) {
+    let app = app(pool);
+    let owner = signup(&app, "owner@example.com").await;
+    let intruder = signup(&app, "intruder@example.com").await;
+    let project = create_node(&app, &owner, "project", "p").await;
+    let row = create_row(&app, &owner, "Row 1").await;
+    let body = json!({"title": "secret", "row_id": row, "start_unit": 0});
+    let secret = create_task(&app, &owner, &project, body).await["id"].clone();
+    let intruder_project = create_node(&app, &intruder, "project", "mine").await;
+    let own = create_task(&app, &intruder, &intruder_project, json!({"title": "own"})).await["id"]
+        .clone();
+    let owner_before = task_state(&app, &owner).await;
+    let intruder_before = task_state(&app, &intruder).await;
+
+    // Their own task listed first must not slip through with the foreign one.
+    let attempts = [
+        (
+            "PATCH",
+            "/api/tasks",
+            json!({"tasks": [{"id": own, "title": "x"}, {"id": secret, "title": "x"}]}),
+        ),
+        (
+            "PATCH",
+            "/api/tasks",
+            json!({"tasks": [{"id": own, "row_id": row, "start_unit": 5}]}),
+        ),
+        (
+            "PATCH",
+            "/api/tasks",
+            json!({"tasks": [{"id": own, "node_id": project}]}),
+        ),
+        (
+            "POST",
+            "/api/tasks/delete",
+            json!({"task_ids": [own, secret]}),
+        ),
+    ];
+    for (method, uri, body) in attempts {
+        let (status, _) = call(&app, &intruder, method, uri, body.clone()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{method} {uri} {body}");
+        assert_eq!(task_state(&app, &owner).await, owner_before);
+        assert_eq!(task_state(&app, &intruder).await, intruder_before);
+    }
+}

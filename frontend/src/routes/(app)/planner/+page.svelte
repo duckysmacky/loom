@@ -8,8 +8,10 @@
 		ChevronUp,
 		FolderPlus,
 		GripVertical,
+		Pencil,
 		Plus,
 		Rows3,
+		Trash2,
 		X
 	} from '@lucide/svelte';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -25,7 +27,9 @@
 		nowX,
 		plannerGroups,
 		rowsSpan,
+		shiftTasks,
 		taskColor,
+		tasksBetween,
 		taskStatusAt,
 		unitAt,
 		unitLabel,
@@ -39,6 +43,7 @@
 	import type { PlannerSectionResponse } from '$lib/types/PlannerSectionResponse';
 	import type { TaskResponse } from '$lib/types/TaskResponse';
 	import { phone } from '$lib/stores/ui.svelte';
+	import GroupEditDialog from './GroupEditDialog.svelte';
 	import PlannerTask from './PlannerTask.svelte';
 	import TaskDialog from './TaskDialog.svelte';
 	import UnplacedTasks, { TASK_DRAG_TYPE } from './UnplacedTasks.svelte';
@@ -52,10 +57,9 @@
 
 	let planner = $state.raw<PlannerResponse | null>(null);
 	let loadFailed = $state(false);
-	// A dropped task / moved Now line keeps its new spot until the refetch confirms it.
-	let pending = $state<{ id: string; row_id: string; start_unit: number; duration: number } | null>(
-		null
-	);
+	type Placement = Pick<PlacedTask, 'id' | 'row_id' | 'start_unit' | 'duration'>;
+	// Dropped tasks / a moved Now line keep their new spot until the refetch confirms it.
+	let pending = $state.raw<Placement[]>([]);
 	let draftNow = $state<number | null>(null);
 
 	$effect(() => {
@@ -64,7 +68,7 @@
 			.get()
 			.then((loaded) => {
 				planner = loaded;
-				pending = null;
+				pending = [];
 				draftNow = null;
 				loadFailed = false;
 			})
@@ -75,9 +79,10 @@
 	});
 
 	const tasks = $derived(
-		(planner?.tasks ?? []).map((task) =>
-			pending && task.id === pending.id ? { ...task, ...pending } : task
-		)
+		(planner?.tasks ?? []).map((task) => ({
+			...task,
+			...pending.find((placement) => placement.id === task.id)
+		}))
 	);
 	const unplaced = $derived(tasks.filter((task) => !isPlaced(task)));
 	const rows = $derived(planner?.rows ?? []);
@@ -113,7 +118,54 @@
 
 	const openTask = (task: TaskResponse) => (dialog = { task, placement: null });
 
-	// ---- Dragging a task card (pointer events: snapped to units, across rows) ----
+	// ---- Selecting several tasks (Ctrl/Cmd toggles one, Shift takes a range) ----
+
+	let selectedIds = $state.raw<string[]>([]);
+	let anchorId: string | null = null;
+	let groupEditing = $state(false);
+	let confirmingDelete = $state(false);
+
+	const visibleRowIds = $derived(
+		groups
+			.filter((group) => !group.section || !isCollapsed(group.section.id))
+			.flatMap((group) => group.rows.map((row) => row.id))
+	);
+	const visibleTasks = $derived(
+		tasks.filter(isPlaced).filter((task) => visibleRowIds.includes(task.row_id))
+	);
+	// Only what's on screen: nothing in a collapsed section is changed unseen.
+	const selected = $derived(visibleTasks.filter((task) => selectedIds.includes(task.id)));
+
+	function select(ids: string[]) {
+		selectedIds = ids;
+		confirmingDelete = false;
+	}
+
+	/** Applies a Ctrl/Cmd/Shift click or key press; false without a modifier. */
+	function selectWith(event: PointerEvent | KeyboardEvent, task: PlacedTask): boolean {
+		if (event.shiftKey) {
+			const anchor = visibleTasks.find((candidate) => candidate.id === anchorId) ?? task;
+			anchorId = anchor.id;
+			select(tasksBetween(visibleTasks, visibleRowIds, anchor, task).map(({ id }) => id));
+			return true;
+		}
+		anchorId = task.id;
+		if (!event.ctrlKey && !event.metaKey) return false;
+		const ids = selected.map(({ id }) => id);
+		select(ids.includes(task.id) ? ids.filter((id) => id !== task.id) : [...ids, task.id]);
+		return true;
+	}
+
+	function onSelectionKey(event: KeyboardEvent) {
+		if (event.key === 'Escape' && !document.querySelector('dialog[open]')) select([]);
+	}
+
+	async function deleteSelected() {
+		confirmingDelete = false;
+		await graph.mutate(() => tasksApi.removeMany(selected.map(({ id }) => id)));
+	}
+
+	// ---- Dragging task cards (pointer events: snapped to units, across rows) ----
 
 	type TaskDrag = {
 		origin: PlacedTask;
@@ -121,25 +173,28 @@
 		pointerX: number;
 		pointerY: number;
 		moved: boolean;
-		rowId: string;
-		start: number;
-		duration: number;
+		/** The dragged tasks before the drag, and where they'd land now. */
+		group: PlacedTask[];
+		spots: PlacedTask[];
 		valid: boolean;
 	};
-	let taskDrag = $state<TaskDrag | null>(null);
+	let taskDrag = $state.raw<TaskDrag | null>(null);
 
 	function startTaskDrag(event: PointerEvent, task: PlacedTask, mode: 'move' | 'resize') {
 		if (event.button !== 0) return;
 		event.preventDefault();
+		if (selectWith(event, task)) return;
+		const inSelection = selectedIds.includes(task.id);
+		if (!inSelection) select([]);
+		const group = inSelection && mode === 'move' ? selected : [task];
 		taskDrag = {
 			origin: task,
 			mode,
 			pointerX: event.clientX,
 			pointerY: event.clientY,
 			moved: false,
-			rowId: task.row_id,
-			start: task.start_unit,
-			duration: task.duration,
+			group,
+			spots: group,
 			valid: true
 		};
 	}
@@ -155,63 +210,65 @@
 		const dx = event.clientX - taskDrag.pointerX;
 		const dy = event.clientY - taskDrag.pointerY;
 		if (!taskDrag.moved && Math.hypot(dx, dy) < 4) return;
-		taskDrag.moved = true;
+		const { origin, mode, group } = taskDrag;
 		const delta = Math.round(dx / unitWidth);
-		if (taskDrag.mode === 'resize') {
-			taskDrag.duration = Math.max(1, taskDrag.origin.duration + delta);
+		let spots: PlacedTask[];
+		if (mode === 'resize') {
+			spots = [{ ...origin, duration: Math.max(1, origin.duration + delta) }];
 		} else {
-			taskDrag.start = Math.max(0, taskDrag.origin.start_unit + delta);
-			taskDrag.rowId = rowAt(event.clientX, event.clientY) ?? taskDrag.rowId;
+			const rowId = rowAt(event.clientX, event.clientY) ?? spotOf(origin).row_id;
+			const rowDelta = visibleRowIds.indexOf(rowId) - visibleRowIds.indexOf(origin.row_id);
+			spots = shiftTasks(group, visibleRowIds, rowDelta, delta);
 		}
-		taskDrag.valid = fitsInRow(
-			tasks,
-			taskDrag.rowId,
-			taskDrag.start,
-			taskDrag.duration,
-			taskDrag.origin.id
+		const groupIds = group.map(({ id }) => id);
+		const valid = spots.every((spot) =>
+			fitsInRow(tasks, spot.row_id, spot.start_unit, spot.duration, groupIds)
 		);
+		taskDrag = { ...taskDrag, moved: true, spots, valid };
 	}
 
 	async function endTaskDrag() {
 		const drag = taskDrag;
 		taskDrag = null;
 		if (!drag) return;
-		if (!drag.moved) return openTask(drag.origin);
-		if (!drag.valid) return notify(m.planner_overlap(), 'error');
-		const { origin } = drag;
-		if (
-			drag.rowId === origin.row_id &&
-			drag.start === origin.start_unit &&
-			drag.duration === origin.duration
-		) {
-			return;
+		if (!drag.moved) {
+			select([]);
+			return openTask(drag.origin);
 		}
-		await placeTask(origin.id, drag.rowId, drag.start, drag.duration);
+		if (!drag.valid) return notify(m.planner_overlap(), 'error');
+		const unchanged = drag.spots.every((spot, index) => {
+			const before = drag.group[index];
+			return (
+				spot.row_id === before.row_id &&
+				spot.start_unit === before.start_unit &&
+				spot.duration === before.duration
+			);
+		});
+		if (!unchanged) await placeTasks(drag.spots);
 	}
 
-	async function placeTask(id: string, rowId: string, start: number, duration: number) {
-		pending = { id, row_id: rowId, start_unit: start, duration };
-		const saved = await graph.mutate(() =>
-			tasksApi.update(id, { row_id: rowId, start_unit: start, duration })
-		);
-		if (!saved) pending = null;
+	async function placeTasks(spots: Placement[]) {
+		pending = spots.map(({ id, row_id, start_unit, duration }) => ({
+			id,
+			row_id,
+			start_unit,
+			duration
+		}));
+		const saved = await graph.mutate(() => tasksApi.updateMany(pending));
+		if (!saved) pending = [];
 	}
 
 	/** Where a task is drawn: the drag's spot while it's being dragged. */
-	function spotOf(task: PlacedTask) {
-		if (taskDrag?.moved && taskDrag.origin.id === task.id) {
-			return { rowId: taskDrag.rowId, start: taskDrag.start, duration: taskDrag.duration };
-		}
-		return { rowId: task.row_id, start: task.start_unit, duration: task.duration };
-	}
+	const spotOf = (task: PlacedTask) =>
+		(taskDrag?.moved && taskDrag.spots.find((spot) => spot.id === task.id)) || task;
 
 	const tasksByRow = $derived.by(() => {
 		// Built fresh on every change and never mutated after, so a plain Map is enough.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const byRow = new Map<string, PlacedTask[]>();
 		for (const task of tasks.filter(isPlaced)) {
-			const { rowId } = spotOf(task);
-			byRow.set(rowId, [...(byRow.get(rowId) ?? []), task]);
+			const { row_id } = spotOf(task);
+			byRow.set(row_id, [...(byRow.get(row_id) ?? []), task]);
 		}
 		return byRow;
 	});
@@ -240,7 +297,9 @@
 		if (!task || !ghost || ghost.rowId !== rowId) return;
 		event.preventDefault();
 		if (!ghost.valid) return notify(m.planner_overlap(), 'error');
-		await placeTask(task.id, rowId, ghost.start, task.duration);
+		await placeTasks([
+			{ id: task.id, row_id: rowId, start_unit: ghost.start, duration: task.duration }
+		]);
 	}
 
 	function createAt(event: MouseEvent, rowId: string) {
@@ -482,7 +541,7 @@
 	});
 </script>
 
-<svelte:window onpointermove={onPointerMove} onpointerup={onPointerUp} />
+<svelte:window onpointermove={onPointerMove} onpointerup={onPointerUp} onkeydown={onSelectionKey} />
 
 <div class="page">
 	<div class="toolbar">
@@ -510,7 +569,28 @@
 		<button type="button" class="tool now" onclick={() => jumpToNow()}>
 			<span class="now-swatch"></span>{m.planner_now_at({ unit: nowUnit })}
 		</button>
-		<span class="hint">{m.planner_hint()}</span>
+		{#if selected.length}
+			<div class="selection">
+				{#if confirmingDelete}
+					<span>{m.planner_delete_selected({ count: selected.length })}</span>
+					<Button variant="primary" icon={Trash2} onclick={deleteSelected}
+						>{m.action_delete()}</Button
+					>
+					<Button onclick={() => (confirmingDelete = false)}>{m.action_cancel()}</Button>
+				{:else}
+					<span role="status">{m.planner_selected({ count: selected.length })}</span>
+					<Button icon={Pencil} onclick={() => (groupEditing = true)}
+						>{m.tasks_edit({ count: selected.length })}</Button
+					>
+					<Button icon={Trash2} onclick={() => (confirmingDelete = true)}
+						>{m.action_delete()}</Button
+					>
+					<Button variant="quiet" icon={X} onclick={() => select([])}>{m.action_clear()}</Button>
+				{/if}
+			</div>
+		{:else}
+			<span class="hint">{m.planner_hint()}</span>
+		{/if}
 	</div>
 
 	<div class="workspace">
@@ -729,11 +809,12 @@
 											>
 										</span>
 									</div>
-									<!-- svelte-ignore a11y_no_static_element_interactions -->
+									<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 									<div
 										class="track"
 										data-row-id={row.id}
 										style:width="{axisWidth}px"
+										onclick={(event) => event.target === event.currentTarget && select([])}
 										ondblclick={(event) => createAt(event, row.id)}
 										ondragover={(event) => overTrack(event, row.id)}
 										ondragleave={() => (dropGhost = null)}
@@ -741,25 +822,22 @@
 									>
 										{#each rowTasks as task (task.id)}
 											{@const spot = spotOf(task)}
-											{@const dragging = taskDrag?.moved === true && taskDrag.origin.id === task.id}
+											{@const dragging = spot !== task}
 											<PlannerTask
 												{task}
 												node={graph.nodeById.get(task.node_id)}
 												color={taskColor(task, graph.nodeById.get(task.node_id))}
-												status={dragging
-													? shownStatus({
-															...task,
-															start_unit: spot.start,
-															duration: spot.duration
-														})
-													: shownStatus(task)}
-												left={spot.start * unitWidth}
+												status={shownStatus(spot)}
+												left={spot.start_unit * unitWidth}
 												width={spot.duration * unitWidth - 4}
 												{dragging}
 												invalid={dragging && !taskDrag?.valid}
 												highlight={task.id === linkedTask}
+												selected={selectedIds.includes(task.id)}
 												ondragstart={(event, mode) => startTaskDrag(event, task, mode)}
-												onopen={() => openTask(task)}
+												onactivate={(event) => {
+													if (!selectWith(event, task)) openTask(task);
+												}}
 											/>
 										{/each}
 										{#if dropGhost?.rowId === row.id && incoming}
@@ -810,6 +888,10 @@
 		{rows}
 		onclose={() => (dialog = null)}
 	/>
+{/if}
+
+{#if groupEditing}
+	<GroupEditDialog tasks={selected} onclose={() => (groupEditing = false)} />
 {/if}
 
 {#snippet titleCell(kind: 'row' | 'section', id: string, title: string, label: string)}
@@ -890,6 +972,15 @@
 		margin-left: 8px;
 		font: 600 11.5px/1.3 var(--font-display);
 		color: var(--ink-2);
+	}
+
+	.selection {
+		margin-left: 8px;
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px;
+		font: 700 12px/1 var(--font-mono);
 	}
 
 	.workspace {

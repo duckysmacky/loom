@@ -19,8 +19,9 @@
 		dragging = false,
 		invalid = false,
 		highlight = false,
+		selected = false,
 		ondragstart,
-		onopen
+		onactivate
 	}: {
 		task: TaskResponse;
 		node: NodeResponse | undefined;
@@ -32,8 +33,10 @@
 		dragging?: boolean;
 		invalid?: boolean;
 		highlight?: boolean;
+		selected?: boolean;
 		ondragstart: (event: PointerEvent, mode: 'move' | 'resize') => void;
-		onopen: () => void;
+		/** Enter or Space on the focused card. */
+		onactivate: (event: KeyboardEvent) => void;
 	} = $props();
 
 	// Too narrow for text: the tooltip still names it.
@@ -45,7 +48,7 @@
 </script>
 
 <div
-	class={['task', status, { dragging, invalid, highlight, compact }]}
+	class={['task', status, { dragging, invalid, highlight, selected, compact }]}
 	style:left="{left}px"
 	style:width="{width}px"
 	style:--task-color={color}
@@ -53,12 +56,13 @@
 	tabindex="0"
 	title={caption}
 	aria-label={caption}
+	aria-pressed={selected}
 	data-task-id={task.id}
 	onpointerdown={(event) => ondragstart(event, 'move')}
 	onkeydown={(event) => {
 		if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
-			onopen();
+			onactivate(event);
 		}
 	}}
 >
@@ -111,6 +115,10 @@
 	.task:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
+	}
+
+	.selected {
+		box-shadow: 0 0 0 3px var(--accent);
 	}
 
 	/* Under the Now line: filled with its color. */

@@ -24,13 +24,16 @@ import type { DashboardResponse } from '$lib/types/DashboardResponse';
 import type { CreatePlannerRowRequest } from '$lib/types/CreatePlannerRowRequest';
 import type { CreatePlannerSectionRequest } from '$lib/types/CreatePlannerSectionRequest';
 import type { CreateTaskRequest } from '$lib/types/CreateTaskRequest';
+import type { DeleteTasksRequest } from '$lib/types/DeleteTasksRequest';
 import type { PlannerResponse } from '$lib/types/PlannerResponse';
 import type { PlannerRowResponse } from '$lib/types/PlannerRowResponse';
 import type { PlannerSectionResponse } from '$lib/types/PlannerSectionResponse';
+import type { TaskChange } from '$lib/types/TaskChange';
 import type { TaskResponse } from '$lib/types/TaskResponse';
 import type { UpdatePlannerRowRequest } from '$lib/types/UpdatePlannerRowRequest';
 import type { UpdatePlannerSectionRequest } from '$lib/types/UpdatePlannerSectionRequest';
 import type { UpdateTaskRequest } from '$lib/types/UpdateTaskRequest';
+import type { UpdateTasksRequest } from '$lib/types/UpdateTasksRequest';
 import type { EdgeResponse } from '$lib/types/EdgeResponse';
 import type { LoginRequest } from '$lib/types/LoginRequest';
 import type { McpInfoResponse } from '$lib/types/McpInfoResponse';
@@ -107,7 +110,13 @@ export const tasksApi = {
 		request<TaskResponse>('POST', `/nodes/${nodeId}/tasks`, body),
 	update: (taskId: string, body: UpdateTaskRequest) =>
 		request<TaskResponse>('PATCH', `/tasks/${taskId}`, body),
-	remove: (taskId: string) => request<void>('DELETE', `/tasks/${taskId}`)
+	remove: (taskId: string) => request<void>('DELETE', `/tasks/${taskId}`),
+	/** Saves every change or, if one is rejected, none. */
+	updateMany: (tasks: TaskChange[]) =>
+		request<TaskResponse[]>('PATCH', '/tasks', { tasks } satisfies UpdateTasksRequest),
+	/** Deletes every task or, if one is missing, none. */
+	removeMany: (taskIds: string[]) =>
+		request<void>('POST', '/tasks/delete', { task_ids: taskIds } satisfies DeleteTasksRequest)
 };
 
 export const plannerApi = {

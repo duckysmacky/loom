@@ -1,4 +1,4 @@
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use crate::models::node::NodeStatus;
@@ -149,9 +149,9 @@ pub async fn create_task(
 
 /// Overwrites every field. The handler checks the new node is owned; the
 /// join here re-checks the task's current owner.
-pub async fn update_task(
+async fn update_task(
     user_id: Uuid,
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     task_id: Uuid,
     fields: &TaskFields<'_>,
 ) -> Result<Option<TaskResponse>, sqlx::Error> {
@@ -177,17 +177,70 @@ pub async fn update_task(
         fields.row_id,
         fields.start_unit,
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
 }
 
-pub async fn delete_task(user_id: Uuid, pool: &PgPool, task_id: Uuid) -> Result<bool, sqlx::Error> {
+pub enum UpdateTasksOutcome {
+    Updated(Vec<TaskResponse>),
+    /// A task isn't owned by `user_id`.
+    NotFound,
+    Overlap,
+}
+
+/// Overwrites every field of each task, all or nothing. Overlaps are checked
+/// once all are written, so tasks can move into each other's old spots.
+pub async fn update_tasks(
+    user_id: Uuid,
+    pool: &PgPool,
+    updates: &[(Uuid, TaskFields<'_>)],
+) -> Result<UpdateTasksOutcome, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let mut tasks = Vec::with_capacity(updates.len());
+    for (task_id, fields) in updates {
+        let Some(task) = update_task(user_id, &mut *tx, *task_id, fields).await? else {
+            return Ok(UpdateTasksOutcome::NotFound);
+        };
+        tasks.push(task);
+    }
+    for task in &tasks {
+        if let (Some(row_id), Some(start)) = (task.row_id, task.start_unit)
+            && row_has_overlap(&mut *tx, row_id, start, task.duration, Some(task.id)).await?
+        {
+            return Ok(UpdateTasksOutcome::Overlap);
+        }
+    }
+    tx.commit().await?;
+    Ok(UpdateTasksOutcome::Updated(tasks))
+}
+
+/// Deletes the tasks, all or nothing: `false` means one wasn't found.
+pub async fn delete_tasks(
+    user_id: Uuid,
+    pool: &PgPool,
+    task_ids: &[Uuid],
+) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    for task_id in task_ids {
+        if !delete_task(user_id, &mut *tx, *task_id).await? {
+            return Ok(false);
+        }
+    }
+    tx.commit().await?;
+    Ok(true)
+}
+
+async fn delete_task(
+    user_id: Uuid,
+    executor: impl PgExecutor<'_>,
+    task_id: Uuid,
+) -> Result<bool, sqlx::Error> {
     let result = sqlx::query!(
         "DELETE FROM tasks t USING nodes n WHERE t.id = $2 AND n.id = t.node_id AND n.user_id = $1",
         user_id,
         task_id,
     )
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(result.rows_affected() == 1)
 }
@@ -209,10 +262,10 @@ pub async fn delete_all_for_node(
 }
 
 /// Whether another task in the row shares a unit with `start .. start + duration`.
-/// shortcut: checked outside the write's transaction; fine for one user, add a
+/// shortcut: concurrent writers can still slip past it; fine for one user, add a
 /// row lock or exclusion constraint if concurrent writers ever matter.
 pub async fn row_has_overlap(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     row_id: Uuid,
     start: i32,
     duration: i32,
@@ -231,7 +284,7 @@ pub async fn row_has_overlap(
         duration,
         ignore_task,
     )
-    .fetch_one(pool)
+    .fetch_one(executor)
     .await
 }
 

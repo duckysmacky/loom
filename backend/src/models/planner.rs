@@ -119,6 +119,28 @@ pub struct UpdateTaskRequest {
     pub start_unit: Option<Option<i32>>,
 }
 
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskChange {
+    pub id: Uuid,
+    #[serde(flatten)]
+    pub changes: UpdateTaskRequest,
+}
+
+/// Updates several tasks at once: all of them, or none if any is rejected.
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct UpdateTasksRequest {
+    pub tasks: Vec<TaskChange>,
+}
+
+/// Deletes several tasks at once: all of them, or none if any is missing.
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct DeleteTasksRequest {
+    pub task_ids: Vec<Uuid>,
+}
+
 #[derive(Debug, Deserialize, TS, JsonSchema)]
 #[ts(export)]
 pub struct CreatePlannerSectionRequest {
