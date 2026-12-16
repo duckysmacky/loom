@@ -2,6 +2,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import { LogOut } from '@lucide/svelte';
 	import './settings.css';
+	import DeleteAccountSection from './DeleteAccountSection.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { errorMessage } from '$lib/i18n';
 	import { changePassword, logout, session } from '$lib/stores/session.svelte';
@@ -95,6 +96,8 @@
 		</div>
 	</form>
 </section>
+
+<DeleteAccountSection />
 
 <style>
 	.value {

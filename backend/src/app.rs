@@ -54,15 +54,16 @@ pub fn build_router(state: AppState) -> Router {
         }
     });
 
-    // Signup, login, refresh and password change all either run Argon2 or
-    // write a DB row - all get the same per-IP throttle so none is a free
-    // CPU/DB sink.
+    // Signup, login, refresh, password change and account deletion all either
+    // run Argon2 or write a DB row - all get the same per-IP throttle so none
+    // is a free CPU/DB sink.
     // logout/me are cheap, authenticated-only reads/writes and don't need it.
     let throttled_auth_routes = Router::new()
         .route("/signup", post(handlers::auth::signup))
         .route("/login", post(handlers::auth::login))
         .route("/refresh", post(handlers::auth::refresh))
         .route("/password", post(handlers::auth::change_password))
+        .route("/delete-account", post(handlers::auth::delete_account))
         .route_layer(
             GovernorLayer::new(auth_governor_config).error_handler(governor_error_response),
         );

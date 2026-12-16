@@ -10,6 +10,7 @@ import type { CanvasNoteResponse } from '$lib/types/CanvasNoteResponse';
 import type { CanvasResponse } from '$lib/types/CanvasResponse';
 import type { ChecklistItemResponse } from '$lib/types/ChecklistItemResponse';
 import type { ChangePasswordRequest } from '$lib/types/ChangePasswordRequest';
+import type { DeleteAccountRequest } from '$lib/types/DeleteAccountRequest';
 import type { ConnectedClientResponse } from '$lib/types/ConnectedClientResponse';
 import type { CreateCanvasArrowRequest } from '$lib/types/CreateCanvasArrowRequest';
 import type { CreateCanvasNoteRequest } from '$lib/types/CreateCanvasNoteRequest';
@@ -63,7 +64,8 @@ export const authApi = {
 	logout: () => request<void>('POST', '/auth/logout'),
 	me: () => request<AuthUserView>('GET', '/auth/me'),
 	changePassword: (body: ChangePasswordRequest) =>
-		request<RefreshResponse>('POST', '/auth/password', body)
+		request<RefreshResponse>('POST', '/auth/password', body),
+	deleteAccount: (body: DeleteAccountRequest) => request<void>('POST', '/auth/delete-account', body)
 };
 
 export const nodesApi = {

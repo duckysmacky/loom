@@ -9,7 +9,7 @@ connected graph. One graph per account; no collaboration.
 - **Frontend:** SvelteKit + TypeScript, `@xyflow/svelte` canvas, `adapter-static` behind its own nginx container.
 - **Types:** `ts-rs` generates frontend TS types from Rust request/response structs.
 - **i18n:** Paraglide JS 2 compiles `frontend/messages/<locale>.json` into typed `m.*` functions (`$lib/paraglide`, gitignored). Locale: per-browser override in localStorage (`loom.locale`, Settings > Appearance, shown once there are 2+ locales), else browser language, else English. Server error strings stay English.
-- **Auth:** Argon2id password, short-lived JWT, rotated refresh token in httpOnly `Secure` cookie, rate-limited auth endpoints.
+- **Auth:** Argon2id password, short-lived JWT, rotated refresh token in httpOnly `Secure` cookie, rate-limited auth endpoints. `AuthUser` also checks that the JWT's user still exists, so deleting an account ends its sessions at once.
 - **MCP:** optional (`MCP_ENABLED` + `PUBLIC_URL`) stateless Streamable HTTP server at `/mcp` via `rmcp`. Auth by opaque `access_tokens` (personal `loom_...` or OAuth 2.1 access tokens) - never web-session JWTs.
 - **API access tokens:** personal `loom_...` tokens (Settings > Connections; scope `read`/`read_write`, optional expiry) also work as bearer on the *data* routes of `/api` (nodes, topics, edges, checklist, periods, canvas, tasks, planner, board, dashboard, export, import) - never on account routes (`/auth`, `/tokens`, `/oauth`). OAuth tokens work on `/mcp` only. `CORS_ORIGINS` (exact origins, no `*`) opts `/api` in to cross-origin browser calls; off when empty.
 - **Deploy:** three Compose services (backend, frontend, database), images on GHCR, behind a host nginx that terminates TLS.

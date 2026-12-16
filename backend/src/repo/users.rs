@@ -64,3 +64,26 @@ pub async fn update_password_hash(
     .await?;
     Ok(())
 }
+
+pub async fn exists(pool: &PgPool, user_id: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM users WHERE id = $1) AS "exists!""#,
+        user_id,
+    )
+    .fetch_one(pool)
+    .await
+}
+
+/// Deletes the user and, through the foreign keys, everything they own.
+/// Nodes go first: they take the planner tasks with them, whose plain
+/// `row_id` FK could otherwise block deleting the planner rows.
+pub async fn delete_user(pool: &PgPool, user_id: Uuid) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query!("DELETE FROM nodes WHERE user_id = $1", user_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query!("DELETE FROM users WHERE id = $1", user_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await
+}

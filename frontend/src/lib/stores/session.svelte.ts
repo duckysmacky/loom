@@ -50,10 +50,20 @@ export async function changePassword(currentPassword: string, newPassword: strin
 	setAccessToken(access_token);
 }
 
-export async function logout() {
-	await authApi.logout().catch(() => {});
+async function endSession() {
 	setAccessToken(null);
 	session.user = null;
 	graph.reset();
 	await goto('/login');
+}
+
+/** Permanently deletes the account and everything in it. */
+export async function deleteAccount(currentPassword: string) {
+	await authApi.deleteAccount({ current_password: currentPassword });
+	await endSession();
+}
+
+export async function logout() {
+	await authApi.logout().catch(() => {});
+	await endSession();
 }

@@ -200,7 +200,7 @@ a dialog to set its real kind, status, and focus in one step.
 
 ### Settings
 
-Account (email, password), appearance (theme, density, canvas connection
+Account (email, password, account deletion), appearance (theme, density, canvas connection
 labels), topics & tags, functionality defaults (default board view,
 quick-capture defaults, poke-from-cards), and connections (MCP
 server URL, access tokens for the REST API and MCP, connected apps).
@@ -259,7 +259,7 @@ All variables live in `.env` (see `.env.example`):
 | `BIND_ADDR` | `0.0.0.0:8080` | Address the backend binds to inside its container - only change if running the binary directly, outside Docker |
 | `RUST_LOG` | `info` | Backend log level |
 | `JWT_SECRET` | - | Signs/verifies JWT access tokens. Generate with `openssl rand -hex 32`. Must be at least 32 bytes - the app refuses to start otherwise |
-| `ALLOW_SIGNUP` | `true` | Whether `POST /api/auth/signup` accepts new accounts. |
+| `ALLOW_SIGNUP` | `true` | Whether `POST /api/auth/signup` accepts new accounts. If it is `false` and you delete your account, set it back to `true` to sign up again |
 | `MCP_ENABLED` | `false` | Turns on the [MCP server](#mcp-server-setup) for AI agents |
 | `PUBLIC_URL` | - | Public origin Loom is served at, e.g. `https://loom.example.com` (no path, no trailing slash). Required when `MCP_ENABLED=true` |
 | `CORS_ORIGINS` | - | Comma-separated origins (e.g. `https://dashboard.example.com`) whose browser JavaScript may call `/api` with an [access token](#rest-api-access). Exact origins only - no paths, no `*`. Empty = off |

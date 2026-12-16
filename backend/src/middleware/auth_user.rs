@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 use crate::auth::jwt;
 use crate::handlers::error::ApiError;
+use crate::repo;
 use crate::state::AppState;
 
 /// The `user_id`-extraction middleware every protected route builds on:
@@ -40,6 +41,11 @@ impl FromRequestParts<AppState> for AuthUser {
 
         let claims = jwt::verify_access_token(bearer.token(), &state.jwt_decoding_key)
             .map_err(|_| ApiError::InvalidToken)?;
+
+        // A JWT outlives its account by up to its whole lifetime.
+        if !repo::users::exists(&state.pool, claims.sub).await? {
+            return Err(ApiError::InvalidToken);
+        }
 
         Ok(AuthUser {
             user_id: claims.sub,
