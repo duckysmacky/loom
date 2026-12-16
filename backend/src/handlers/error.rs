@@ -19,6 +19,7 @@ pub enum ApiError {
     MissingToken,
     InvalidToken,
     Forbidden(&'static str),
+    TooLarge(&'static str),
     TooManyRequests,
     Internal(anyhow::Error),
 }
@@ -42,6 +43,7 @@ impl ApiError {
                 "invalid or missing token".to_string(),
             ),
             Self::Forbidden(message) => (StatusCode::FORBIDDEN, message.to_string()),
+            Self::TooLarge(message) => (StatusCode::PAYLOAD_TOO_LARGE, message.to_string()),
             Self::TooManyRequests => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "too many requests".to_string(),

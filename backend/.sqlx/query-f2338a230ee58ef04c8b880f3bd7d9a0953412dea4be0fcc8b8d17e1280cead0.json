@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO planner_sections (id, user_id, title, position, created_at)\n        SELECT r.id, $1, r.title, r.position, r.created_at\n        FROM jsonb_to_recordset($2) AS r(id uuid, title text, position integer,\n            created_at timestamptz)\n        ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, position = EXCLUDED.position,\n            created_at = EXCLUDED.created_at\n        WHERE planner_sections.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f2338a230ee58ef04c8b880f3bd7d9a0953412dea4be0fcc8b8d17e1280cead0"
+}

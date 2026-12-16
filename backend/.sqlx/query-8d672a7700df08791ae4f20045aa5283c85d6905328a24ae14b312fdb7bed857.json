@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM checklist_items c USING nodes n\n         WHERE n.id = c.node_id AND n.user_id = $1 AND n.id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8d672a7700df08791ae4f20045aa5283c85d6905328a24ae14b312fdb7bed857"
+}

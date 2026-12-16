@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO checklist_items (node_id, title, done, position, created_at)\n        SELECT n.id, r.title, r.done, r.position, r.created_at\n        FROM jsonb_to_recordset($2) AS r(node_id uuid, title text, done boolean,\n            position integer, created_at timestamptz)\n        JOIN nodes n ON n.id = r.node_id AND n.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b0bbf16e677596aec5b7f18b4abc20a18ac6f55ca0ba6c096512ff5a8681683f"
+}

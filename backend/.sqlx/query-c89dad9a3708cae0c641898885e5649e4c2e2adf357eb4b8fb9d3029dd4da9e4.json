@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.row_id AS \"row_id!\", t.start_unit AS \"start!\", t.duration\n        FROM tasks t JOIN nodes n ON n.id = t.node_id\n        WHERE n.user_id = $1 AND t.row_id IS NOT NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "row_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "row_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "start!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "start_unit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "duration",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "duration"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "c89dad9a3708cae0c641898885e5649e4c2e2adf357eb4b8fb9d3029dd4da9e4"
+}

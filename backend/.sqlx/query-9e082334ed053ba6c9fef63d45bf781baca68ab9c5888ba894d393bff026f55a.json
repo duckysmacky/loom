@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO topics (id, user_id, name, color, created_at, updated_at)\n        SELECT r.id, $1, r.name, r.color, r.created_at, r.updated_at\n        FROM jsonb_to_recordset($2) AS r(id uuid, name text, color text,\n            created_at timestamptz, updated_at timestamptz)\n        ON CONFLICT (id) DO UPDATE SET\n            name = EXCLUDED.name, color = EXCLUDED.color,\n            created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at\n        WHERE topics.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9e082334ed053ba6c9fef63d45bf781baca68ab9c5888ba894d393bff026f55a"
+}

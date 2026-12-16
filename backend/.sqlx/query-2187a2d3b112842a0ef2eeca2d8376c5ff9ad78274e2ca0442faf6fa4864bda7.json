@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO node_topics (node_id, topic_id)\n        SELECT n.id, t.id\n        FROM jsonb_to_recordset($2) AS r(node_id uuid, topic_id uuid)\n        JOIN nodes n ON n.id = r.node_id AND n.user_id = $1\n        JOIN topics t ON t.id = r.topic_id AND t.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2187a2d3b112842a0ef2eeca2d8376c5ff9ad78274e2ca0442faf6fa4864bda7"
+}

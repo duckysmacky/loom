@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM pokes p USING nodes n\n             WHERE n.id = p.node_id AND n.user_id = $1 AND n.id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1a4b6a76fffd89d3d6163f4b209910fc5c205d82732fe4ffff688b54b55a5c74"
+}

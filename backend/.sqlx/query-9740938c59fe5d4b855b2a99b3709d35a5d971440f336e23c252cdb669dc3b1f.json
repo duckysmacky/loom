@@ -1,0 +1,208 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id AS \"id!\", kind AS \"kind!: NodeKind\", status AS \"status?: NodeStatus\",\n            focus AS \"focus?: NodeFocus\", title AS \"title!\",\n            progress_current, progress_total, progress_unit, color, notes,\n            archived AS \"archived!\", created_at AS \"created_at!\", updated_at AS \"updated_at!\"\n        FROM node_rows\n        WHERE user_id = $1\n        ORDER BY created_at, id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!: NodeKind",
+        "type_info": {
+          "Custom": {
+            "name": "node_kind",
+            "kind": {
+              "Enum": [
+                "idea",
+                "project",
+                "study",
+                "path"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status?: NodeStatus",
+        "type_info": {
+          "Custom": {
+            "name": "node_status",
+            "kind": {
+              "Enum": [
+                "idea",
+                "queued",
+                "active",
+                "paused",
+                "done"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "focus?: NodeFocus",
+        "type_info": {
+          "Custom": {
+            "name": "node_focus",
+            "kind": {
+              "Enum": [
+                "primary",
+                "secondary",
+                "background"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "focus"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "progress_current",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "progress_current"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "progress_total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "progress_total"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "progress_unit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "progress_unit"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "color",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "archived!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "archived"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "node_rows",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "9740938c59fe5d4b855b2a99b3709d35a5d971440f336e23c252cdb669dc3b1f"
+}

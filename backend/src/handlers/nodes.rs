@@ -214,10 +214,11 @@ pub async fn detach_topic(
     }
 }
 
-const MAX_PROGRESS_UNIT_LEN: usize = 40;
+pub(crate) const MAX_PROGRESS_UNIT_LEN: usize = 40;
 
 /// Kinds are strict: only study nodes carry a tracked progress counter.
-const ONLY_STUDY_PROGRESS: ApiError = ApiError::InvalidInput("only study nodes track progress");
+pub(crate) const ONLY_STUDY_PROGRESS: ApiError =
+    ApiError::InvalidInput("only study nodes track progress");
 const IDEAS_HAVE_NO_STATUS: ApiError = ApiError::InvalidInput("ideas have no status or focus");
 const PATH_STATE_DERIVED: ApiError =
     ApiError::InvalidInput("a path's status and dates come from the nodes inside it");

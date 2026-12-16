@@ -20,8 +20,8 @@ use crate::repo::{nodes, pokes, settings, staleness};
 use crate::state::AppState;
 
 const MAX_TITLE_CHARS: usize = 200;
-const MAX_DESCRIPTION_CHARS: usize = 10_000;
-const MAX_DURATION: i32 = 1_000;
+pub(crate) const MAX_DESCRIPTION_CHARS: usize = 10_000;
+pub(crate) const MAX_DURATION: i32 = 1_000;
 pub(crate) const MAX_UNIT: i32 = 10_000;
 
 const AUTO_STATUS_LOCKED: &str =
@@ -112,7 +112,7 @@ async fn reread(state: &AppState, user_id: Uuid, task_id: Uuid) -> Result<TaskRe
         .ok_or(ApiError::NotFound)
 }
 
-fn clean_title(title: &str) -> Result<&str, ApiError> {
+pub(crate) fn clean_title(title: &str) -> Result<&str, ApiError> {
     let title = title.trim();
     if title.is_empty() {
         return Err(ApiError::InvalidInput("title must not be empty"));

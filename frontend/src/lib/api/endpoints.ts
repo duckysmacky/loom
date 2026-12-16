@@ -35,6 +35,10 @@ import type { UpdatePlannerSectionRequest } from '$lib/types/UpdatePlannerSectio
 import type { UpdateTaskRequest } from '$lib/types/UpdateTaskRequest';
 import type { UpdateTasksRequest } from '$lib/types/UpdateTasksRequest';
 import type { EdgeResponse } from '$lib/types/EdgeResponse';
+import type { OnClash } from '$lib/types/OnClash';
+import type { ImportResult } from '$lib/types/ImportResult';
+import type { ImportPreview } from '$lib/types/ImportPreview';
+import type { ExportQuery } from '$lib/types/ExportQuery';
 import type { LoginRequest } from '$lib/types/LoginRequest';
 import type { McpInfoResponse } from '$lib/types/McpInfoResponse';
 import type { AccessTokenResponse } from '$lib/types/AccessTokenResponse';
@@ -202,4 +206,16 @@ export const dashboardApi = {
 export const settingsApi = {
 	get: () => request<Settings>('GET', '/settings'),
 	patch: (changes: Partial<Settings>) => request<Settings>('PATCH', '/settings', changes)
+};
+
+// A file's contents pass through as they are: only the server reads them.
+export const transferApi = {
+	export: (include: ExportQuery) =>
+		request<unknown>(
+			'GET',
+			`/export?${new URLSearchParams(Object.entries(include).map(([part, on]) => [part, String(on)]))}`
+		),
+	preview: (file: unknown) => request<ImportPreview>('POST', '/import/preview', file),
+	import: (file: unknown, onClash?: OnClash) =>
+		request<ImportResult>('POST', `/import${queryString({ on_clash: onClash })}`, file)
 };

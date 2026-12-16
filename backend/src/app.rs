@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use axum::extract::DefaultBodyLimit;
 use axum::http::{Method, header};
 use axum::middleware;
 use axum::response::IntoResponse;
@@ -167,6 +168,11 @@ pub fn build_router(state: AppState) -> Router {
         .route("/arrows", post(handlers::canvas::create_arrow))
         .route("/arrows/{id}", delete(handlers::canvas::delete_arrow));
 
+    let import_routes = Router::new()
+        .route("/", post(handlers::transfer::import))
+        .route("/preview", post(handlers::transfer::preview))
+        .route_layer(DefaultBodyLimit::max(handlers::transfer::MAX_IMPORT_BYTES));
+
     let token_routes = Router::new()
         .route(
             "/",
@@ -194,6 +200,8 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/tasks", task_routes)
         .nest("/planner", planner_routes)
         .nest("/canvas", canvas_routes)
+        .route("/export", get(handlers::transfer::export))
+        .nest("/import", import_routes)
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             api_token::authenticate,

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO edges (from_node_id, to_node_id, kind, created_at)\n        SELECT r.from_node_id, r.to_node_id, r.kind, r.created_at\n        FROM jsonb_to_recordset($2) AS r(from_node_id uuid, to_node_id uuid, kind edge_kind,\n            created_at timestamptz)\n        JOIN nodes source ON source.id = r.from_node_id AND source.user_id = $1\n        JOIN nodes target ON target.id = r.to_node_id AND target.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df453aa61a539b265fbb6203aef66371f4e7b086c62bda93e858ae6fbef9b0cc"
+}

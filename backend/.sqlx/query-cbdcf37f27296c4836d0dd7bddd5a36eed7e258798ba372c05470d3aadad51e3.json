@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                (SELECT MAX(position) FROM planner_sections WHERE user_id = $1) AS section,\n                (SELECT MAX(position) FROM planner_rows WHERE user_id = $1) AS row\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "section",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "row",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "cbdcf37f27296c4836d0dd7bddd5a36eed7e258798ba372c05470d3aadad51e3"
+}

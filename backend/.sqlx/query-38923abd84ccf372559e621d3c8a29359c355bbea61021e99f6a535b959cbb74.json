@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM node_topics l USING nodes n\n         WHERE n.id = l.node_id AND n.user_id = $1 AND n.id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "38923abd84ccf372559e621d3c8a29359c355bbea61021e99f6a535b959cbb74"
+}

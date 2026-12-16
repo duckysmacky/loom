@@ -278,6 +278,9 @@ server {
 
     http2 on;
 
+    # export files can be bigger than nginx's 1 MB default
+    client_max_body_size 20m;
+
     location / {
         proxy_pass http://127.0.0.1:8081;
         proxy_http_version 1.1;
@@ -329,9 +332,29 @@ docker compose up -d backend frontend
 
 ### Backups
 
+The whole instance, every account included:
+
 ```sh
 docker compose exec database pg_dump -U loom loom > backup.sql
 ```
+
+One account's data, as a single JSON file: **Settings -> Data -> Export**.
+Import it into any account, on the same server or another one, from the
+same tab. If some items already exist there, Loom asks whether to keep
+yours or use the file's version. The file never holds your email,
+password, settings or access tokens.
+
+To export on a schedule, use an [access token](#rest-api-access) with the
+`read` scope:
+
+```sh
+curl -fH "Authorization: Bearer loom_..." \
+  https://loom.example.com/api/export > loom-export.json
+```
+
+An import file can be up to 20 MB. If you see "the server refused the
+file as too large", raise `client_max_body_size` in your own reverse proxy
+(see the nginx example above).
 
 ## REST API access
 
@@ -349,7 +372,8 @@ token instead of a login.
 
 Tokens work on the data endpoints: `/api/nodes`, `/api/topics`,
 `/api/edges`, `/api/checklist`, `/api/periods`, `/api/canvas`,
-`/api/tasks`, `/api/planner`, `/api/board/*` and `/api/dashboard`. They never work on account endpoints
+`/api/tasks`, `/api/planner`, `/api/board/*`, `/api/dashboard`,
+`/api/export` and `/api/import`. They never work on account endpoints
 (`/api/auth/*`, `/api/tokens`, `/api/oauth/*`).
 
 Tokens that Claude connectors and other apps get through the OAuth sign-in

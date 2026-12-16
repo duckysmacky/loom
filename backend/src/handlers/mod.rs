@@ -15,6 +15,7 @@ pub mod planner;
 pub mod pokes;
 pub mod settings;
 pub mod topics;
+pub mod transfer;
 
 use self::error::ApiError;
 

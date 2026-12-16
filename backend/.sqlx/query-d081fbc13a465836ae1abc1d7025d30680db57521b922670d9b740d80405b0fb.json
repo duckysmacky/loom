@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO nodes (id, user_id, kind, status, focus, title, progress_current,\n            progress_total, progress_unit, color, notes, archived, created_at, updated_at)\n        SELECT r.id, $1, r.kind, r.status, r.focus, r.title, r.progress_current,\n            r.progress_total, r.progress_unit, r.color, r.notes, r.archived, r.created_at,\n            r.updated_at\n        FROM jsonb_to_recordset($2) AS r(id uuid, kind node_kind, status node_status,\n            focus node_focus, title text, progress_current integer, progress_total integer,\n            progress_unit text, color text, notes text, archived boolean,\n            created_at timestamptz, updated_at timestamptz)\n        ON CONFLICT (id) DO UPDATE SET\n            kind = EXCLUDED.kind, status = EXCLUDED.status, focus = EXCLUDED.focus,\n            title = EXCLUDED.title, progress_current = EXCLUDED.progress_current,\n            progress_total = EXCLUDED.progress_total, progress_unit = EXCLUDED.progress_unit,\n            color = EXCLUDED.color, notes = EXCLUDED.notes, archived = EXCLUDED.archived,\n            created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at\n        WHERE nodes.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d081fbc13a465836ae1abc1d7025d30680db57521b922670d9b740d80405b0fb"
+}

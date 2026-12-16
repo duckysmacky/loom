@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO tasks (node_id, row_id, title, description, color, status, start_unit,\n            duration, created_at, updated_at)\n        SELECT n.id, r.row_id, r.title, r.description, r.color, r.status, r.start_unit,\n            r.duration, r.created_at, r.updated_at\n        FROM jsonb_to_recordset($2) AS r(node_id uuid, row_id uuid, title text, description text,\n            color text, status task_status, start_unit integer, duration integer,\n            created_at timestamptz, updated_at timestamptz)\n        JOIN nodes n ON n.id = r.node_id AND n.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab088e5fa46cee2d3accdf366762b1d2ec77dbca52b56c1ffd0b026f36574a89"
+}
