@@ -147,8 +147,15 @@ newer poke.
   a period keeps its focus until you edit it in the node editor; turn on
   "New period on focus change" in Settings > Features to start a new
   period automatically whenever you change focus.
+- **Cloth board** - your work history woven into fabric. Every node is a
+  thread in its accent color, every day a row (newest on top), and a poke
+  brings the thread to the surface: projects in twill, studies in
+  herringbone, ideas in basket weave, several pokes in a day as a solid
+  band. Days a node was active but not poked show as faint flecks, and
+  finishing it weaves in a gold thread. Shows the last 3 months, a year
+  or everything, and can be saved as a PNG.
 
-All three board views share one filter/search bar (kind, status, focus,
+All board views share one filter/search bar (kind, status, focus,
 topic, search), so switching views never resets what you're looking at.
 
 ### Planner

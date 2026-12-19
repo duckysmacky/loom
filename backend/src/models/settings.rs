@@ -35,6 +35,7 @@ pub enum BoardView {
     Organized,
     Canvas,
     Timeline,
+    Cloth,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

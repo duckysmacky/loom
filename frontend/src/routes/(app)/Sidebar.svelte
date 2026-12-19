@@ -10,6 +10,7 @@
 		Rows3,
 		Settings,
 		Spline,
+		Spool,
 		Zap
 	} from '@lucide/svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -25,7 +26,8 @@
 			children: [
 				{ href: '/board/organized', label: m.nav_organized(), icon: Rows3 },
 				{ href: '/board/canvas', label: m.nav_canvas(), icon: Spline },
-				{ href: '/board/timeline', label: m.nav_timeline(), icon: ChartGantt }
+				{ href: '/board/timeline', label: m.nav_timeline(), icon: ChartGantt },
+				{ href: '/board/cloth', label: m.nav_cloth(), icon: Spool }
 			]
 		},
 		{ href: '/planner', label: m.nav_planner(), icon: CalendarRange },

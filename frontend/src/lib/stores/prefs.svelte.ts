@@ -21,7 +21,7 @@ export type Prefs = {
 	density: 'comfortable' | 'compact';
 	/** Lucide icons across the UI, or the older typographic glyphs (also picks the favicon). */
 	iconStyle: 'icons' | 'glyphs';
-	defaultBoardView: 'organized' | 'canvas' | 'timeline';
+	defaultBoardView: 'organized' | 'canvas' | 'timeline' | 'cloth';
 	captureKind: NodeKind;
 	captureFocus: NodeFocus;
 	pokeFromCards: boolean;

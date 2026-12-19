@@ -110,7 +110,8 @@
 			options={[
 				{ value: 'organized', label: m.nav_organized() },
 				{ value: 'canvas', label: m.nav_canvas() },
-				{ value: 'timeline', label: m.nav_timeline() }
+				{ value: 'timeline', label: m.nav_timeline() },
+				{ value: 'cloth', label: m.nav_cloth() }
 			]}
 		/>
 	</div>

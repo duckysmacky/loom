@@ -11,7 +11,7 @@
 
 	let { children } = $props();
 
-	type BoardView = 'organized' | 'canvas' | 'timeline';
+	type BoardView = 'organized' | 'canvas' | 'timeline' | 'cloth';
 	const current = $derived(page.url.pathname.split('/')[2] as BoardView);
 </script>
 
@@ -23,7 +23,8 @@
 		options={[
 			{ value: 'organized', label: m.nav_organized() },
 			{ value: 'canvas', label: m.nav_canvas() },
-			{ value: 'timeline', label: m.nav_timeline() }
+			{ value: 'timeline', label: m.nav_timeline() },
+			{ value: 'cloth', label: m.nav_cloth() }
 		]}
 	/>
 	{#if phone.current}
@@ -32,10 +33,11 @@
 			type="button"
 			class="filters-toggle"
 			class:open={boardPanels.filtersOpen}
+			aria-label={count ? `${m.filters_toggle()}: ${count}` : m.filters_toggle()}
 			aria-expanded={boardPanels.filtersOpen}
 			onclick={() => (boardPanels.filtersOpen = !boardPanels.filtersOpen)}
 		>
-			<Icon icon={SlidersHorizontal} size={16} />{m.filters_toggle()}
+			<Icon icon={SlidersHorizontal} size={16} always />
 			{#if count}<span class="count">{count}</span>{/if}
 		</button>
 	{/if}

@@ -3,8 +3,8 @@ import { nodeMatches, type FilterCriteria } from '$lib/graph/filters';
 import type { NodeResponse } from '$lib/types/NodeResponse';
 
 /**
- * The one filter/search state shared by the Organized, Canvas and Timeline
- * board views - it lives at module level, so switching views keeps it.
+ * The one filter/search state shared by every board view (Organized, Canvas,
+ * Timeline, Cloth) - it lives at module level, so switching views keeps it.
  * `showIdeas` isn't part of `FilterCriteria` (the generic node-matching
  * predicate doesn't know about ideas) - it's a board-only on/off switch
  * layered on top, same as the idea exclusion it overrides.

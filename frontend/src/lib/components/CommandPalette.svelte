@@ -53,6 +53,12 @@
 			run: () => goto('/board/timeline')
 		},
 		{
+			id: 'go-cloth',
+			label: m.palette_go_to({ page: `${m.nav_board()} · ${m.nav_cloth()}` }),
+			hint: m.palette_hint_page(),
+			run: () => goto('/board/cloth')
+		},
+		{
 			id: 'go-planner',
 			label: m.palette_go_to({ page: m.nav_planner() }),
 			hint: m.palette_hint_page(),
