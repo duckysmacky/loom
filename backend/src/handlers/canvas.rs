@@ -15,7 +15,7 @@ use crate::state::AppState;
 const MIN_NOTE_WIDTH: f64 = 80.0;
 const MIN_NOTE_HEIGHT: f64 = 50.0;
 
-fn check_position(values: &[Option<f64>]) -> Result<(), ApiError> {
+pub(crate) fn check_position(values: &[Option<f64>]) -> Result<(), ApiError> {
     if values.iter().flatten().all(|value| value.is_finite()) {
         Ok(())
     } else {
@@ -25,7 +25,7 @@ fn check_position(values: &[Option<f64>]) -> Result<(), ApiError> {
     }
 }
 
-fn check_size(width: Option<f64>, height: Option<f64>) -> Result<(), ApiError> {
+pub(crate) fn check_size(width: Option<f64>, height: Option<f64>) -> Result<(), ApiError> {
     if width.is_some_and(|width| !(width >= MIN_NOTE_WIDTH && width.is_finite()))
         || height.is_some_and(|height| !(height >= MIN_NOTE_HEIGHT && height.is_finite()))
     {

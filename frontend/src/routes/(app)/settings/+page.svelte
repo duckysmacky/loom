@@ -8,6 +8,7 @@
 	import AccountTab from './AccountTab.svelte';
 	import AppearanceTab from './AppearanceTab.svelte';
 	import ConnectionsTab from './ConnectionsTab.svelte';
+	import DataTab from './DataTab.svelte';
 	import FeaturesTab from './FeaturesTab.svelte';
 
 	import TopicsTab from './TopicsTab.svelte';
@@ -17,7 +18,8 @@
 		{ value: 'appearance', label: m.settings_appearance() },
 		{ value: 'topics', label: m.settings_topics() },
 		{ value: 'features', label: m.settings_features() },
-		{ value: 'connections', label: m.settings_connections() }
+		{ value: 'connections', label: m.settings_connections() },
+		{ value: 'data', label: m.settings_data() }
 	] as const;
 	type Tab = (typeof TABS)[number]['value'];
 
@@ -58,6 +60,8 @@
 		<TopicsTab />
 	{:else if tab === 'features'}
 		<FeaturesTab />
+	{:else if tab === 'data'}
+		<DataTab />
 	{:else}
 		<ConnectionsTab />
 	{/if}

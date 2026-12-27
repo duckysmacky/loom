@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO canvas_notes (id, user_id, body, canvas_x, canvas_y, canvas_width,\n            canvas_height, path_id, created_at, updated_at)\n        SELECT r.id, $1, r.body, r.canvas_x, r.canvas_y, r.canvas_width, r.canvas_height,\n            r.path_id, r.created_at, r.updated_at\n        FROM jsonb_to_recordset($2) AS r(id uuid, body text, canvas_x double precision,\n            canvas_y double precision, canvas_width double precision,\n            canvas_height double precision, path_id uuid, created_at timestamptz,\n            updated_at timestamptz)\n        ON CONFLICT (id) DO UPDATE SET\n            body = EXCLUDED.body, canvas_x = EXCLUDED.canvas_x, canvas_y = EXCLUDED.canvas_y,\n            canvas_width = EXCLUDED.canvas_width, canvas_height = EXCLUDED.canvas_height,\n            path_id = EXCLUDED.path_id, created_at = EXCLUDED.created_at,\n            updated_at = EXCLUDED.updated_at\n        WHERE canvas_notes.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "974666547a7f74706b199882cfd8b28c3c262cab03e079d018023a61843a3f2d"
+}

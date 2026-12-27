@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use axum::extract::DefaultBodyLimit;
 use axum::http::{Method, header};
 use axum::middleware;
 use axum::response::IntoResponse;
@@ -53,15 +54,16 @@ pub fn build_router(state: AppState) -> Router {
         }
     });
 
-    // Signup, login, refresh and password change all either run Argon2 or
-    // write a DB row - all get the same per-IP throttle so none is a free
-    // CPU/DB sink.
+    // Signup, login, refresh, password change and account deletion all either
+    // run Argon2 or write a DB row - all get the same per-IP throttle so none
+    // is a free CPU/DB sink.
     // logout/me are cheap, authenticated-only reads/writes and don't need it.
     let throttled_auth_routes = Router::new()
         .route("/signup", post(handlers::auth::signup))
         .route("/login", post(handlers::auth::login))
         .route("/refresh", post(handlers::auth::refresh))
         .route("/password", post(handlers::auth::change_password))
+        .route("/delete-account", post(handlers::auth::delete_account))
         .route_layer(
             GovernorLayer::new(auth_governor_config).error_handler(governor_error_response),
         );
@@ -112,10 +114,13 @@ pub fn build_router(state: AppState) -> Router {
         patch(handlers::checklist::update).delete(handlers::checklist::delete),
     );
 
-    let task_routes = Router::new().route(
-        "/{id}",
-        patch(handlers::planner::update_task).delete(handlers::planner::delete_task),
-    );
+    let task_routes = Router::new()
+        .route("/", patch(handlers::planner::update_tasks))
+        .route("/delete", post(handlers::planner::delete_tasks))
+        .route(
+            "/{id}",
+            patch(handlers::planner::update_task).delete(handlers::planner::delete_task),
+        );
 
     let planner_routes = Router::new()
         .route("/", get(handlers::planner::get))
@@ -164,6 +169,11 @@ pub fn build_router(state: AppState) -> Router {
         .route("/arrows", post(handlers::canvas::create_arrow))
         .route("/arrows/{id}", delete(handlers::canvas::delete_arrow));
 
+    let import_routes = Router::new()
+        .route("/", post(handlers::transfer::import))
+        .route("/preview", post(handlers::transfer::preview))
+        .route_layer(DefaultBodyLimit::max(handlers::transfer::MAX_IMPORT_BYTES));
+
     let token_routes = Router::new()
         .route(
             "/",
@@ -191,6 +201,8 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/tasks", task_routes)
         .nest("/planner", planner_routes)
         .nest("/canvas", canvas_routes)
+        .route("/export", get(handlers::transfer::export))
+        .nest("/import", import_routes)
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             api_token::authenticate,

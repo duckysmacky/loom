@@ -163,6 +163,8 @@ not calendar dates:
 - Drag a task to move it (across rows too), drag its right edge to resize,
   double-click an empty cell to add one. Unscheduled tasks wait in the
   side panel until you drag them onto a row.
+- Ctrl-click tasks on the chart to select several, or Shift-click for a whole
+  range, then drag them as one block, set their status or color, or delete them.
 - The same project can come back as several tasks ("Release v2.2" now,
   "Release v2.3" later) without rewiring edges or flipping statuses.
 - The yellow **Now line** marks the current unit; drag it as time passes.
@@ -198,7 +200,7 @@ a dialog to set its real kind, status, and focus in one step.
 
 ### Settings
 
-Account (email, password), appearance (theme, density, canvas connection
+Account (email, password, account deletion), appearance (theme, density, canvas connection
 labels), topics & tags, functionality defaults (default board view,
 quick-capture defaults, poke-from-cards), and connections (MCP
 server URL, access tokens for the REST API and MCP, connected apps).
@@ -257,7 +259,7 @@ All variables live in `.env` (see `.env.example`):
 | `BIND_ADDR` | `0.0.0.0:8080` | Address the backend binds to inside its container - only change if running the binary directly, outside Docker |
 | `RUST_LOG` | `info` | Backend log level |
 | `JWT_SECRET` | - | Signs/verifies JWT access tokens. Generate with `openssl rand -hex 32`. Must be at least 32 bytes - the app refuses to start otherwise |
-| `ALLOW_SIGNUP` | `true` | Whether `POST /api/auth/signup` accepts new accounts. |
+| `ALLOW_SIGNUP` | `true` | Whether `POST /api/auth/signup` accepts new accounts. If it is `false` and you delete your account, set it back to `true` to sign up again |
 | `MCP_ENABLED` | `false` | Turns on the [MCP server](#mcp-server-setup) for AI agents |
 | `PUBLIC_URL` | - | Public origin Loom is served at, e.g. `https://loom.example.com` (no path, no trailing slash). Required when `MCP_ENABLED=true` |
 | `CORS_ORIGINS` | - | Comma-separated origins (e.g. `https://dashboard.example.com`) whose browser JavaScript may call `/api` with an [access token](#rest-api-access). Exact origins only - no paths, no `*`. Empty = off |
@@ -275,6 +277,9 @@ server {
     listen 443 ssl;
 
     http2 on;
+
+    # export files can be bigger than nginx's 1 MB default
+    client_max_body_size 20m;
 
     location / {
         proxy_pass http://127.0.0.1:8081;
@@ -327,9 +332,29 @@ docker compose up -d backend frontend
 
 ### Backups
 
+The whole instance, every account included:
+
 ```sh
 docker compose exec database pg_dump -U loom loom > backup.sql
 ```
+
+One account's data, as a single JSON file: **Settings -> Data -> Export**.
+Import it into any account, on the same server or another one, from the
+same tab. If some items already exist there, Loom asks whether to keep
+yours or use the file's version. The file never holds your email,
+password, settings or access tokens.
+
+To export on a schedule, use an [access token](#rest-api-access) with the
+`read` scope:
+
+```sh
+curl -fH "Authorization: Bearer loom_..." \
+  https://loom.example.com/api/export > loom-export.json
+```
+
+An import file can be up to 20 MB. If you see "the server refused the
+file as too large", raise `client_max_body_size` in your own reverse proxy
+(see the nginx example above).
 
 ## REST API access
 
@@ -347,7 +372,8 @@ token instead of a login.
 
 Tokens work on the data endpoints: `/api/nodes`, `/api/topics`,
 `/api/edges`, `/api/checklist`, `/api/periods`, `/api/canvas`,
-`/api/tasks`, `/api/planner`, `/api/board/*` and `/api/dashboard`. They never work on account endpoints
+`/api/tasks`, `/api/planner`, `/api/board/*`, `/api/dashboard`,
+`/api/export` and `/api/import`. They never work on account endpoints
 (`/api/auth/*`, `/api/tokens`, `/api/oauth/*`).
 
 Tokens that Claude connectors and other apps get through the OAuth sign-in

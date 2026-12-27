@@ -8,7 +8,8 @@ use super::extract::ApiJson;
 use crate::auth::{jwt, password, refresh_token};
 use crate::middleware::auth_user::AuthUser;
 use crate::models::auth::{
-    AuthResponse, AuthUserView, ChangePasswordRequest, LoginRequest, RefreshResponse, SignupRequest,
+    AuthResponse, AuthUserView, ChangePasswordRequest, DeleteAccountRequest, LoginRequest,
+    RefreshResponse, SignupRequest,
 };
 use crate::repo;
 use crate::state::AppState;
@@ -171,6 +172,28 @@ pub async fn change_password(
 
     let (access_token, jar) = issue_tokens(&state, jar, user_id).await?;
     Ok((jar, Json(RefreshResponse { access_token })))
+}
+
+/// Permanently deletes the signed-in user and everything they own. Sessions
+/// and tokens go with the account: their rows cascade away, and the
+/// `AuthUser` extractor rejects JWTs of users that no longer exist. A wrong
+/// password is a 400 for the same reason as in `change_password`.
+pub async fn delete_account(
+    State(state): State<AppState>,
+    AuthUser { user_id }: AuthUser,
+    jar: CookieJar,
+    ApiJson(body): ApiJson<DeleteAccountRequest>,
+) -> Result<(StatusCode, CookieJar), ApiError> {
+    let user = repo::users::find_by_id(&state.pool, user_id)
+        .await?
+        .ok_or(ApiError::InvalidToken)?;
+    if !password::verify_password_blocking(body.current_password, user.password_hash).await {
+        return Err(ApiError::InvalidInput("current password is incorrect"));
+    }
+
+    repo::users::delete_user(&state.pool, user_id).await?;
+
+    Ok((StatusCode::NO_CONTENT, jar.remove(clear_refresh_cookie())))
 }
 
 /// Issues a fresh access token and a fresh (stored) refresh token, and

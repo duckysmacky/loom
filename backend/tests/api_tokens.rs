@@ -167,6 +167,11 @@ async fn token_is_rejected_on_account_routes(pool: PgPool) {
             "/api/auth/password".to_owned(),
             json!({"current_password": "password123", "new_password": "hunter2hunter2"}),
         ),
+        (
+            "POST",
+            "/api/auth/delete-account".to_owned(),
+            json!({"current_password": "password123"}),
+        ),
         ("GET", "/api/tokens".to_owned(), Value::Null),
         ("POST", "/api/tokens".to_owned(), json!({"name": "mint"})),
         ("DELETE", format!("/api/tokens/{token_id}"), Value::Null),

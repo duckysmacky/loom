@@ -10,6 +10,7 @@ import type { CanvasNoteResponse } from '$lib/types/CanvasNoteResponse';
 import type { CanvasResponse } from '$lib/types/CanvasResponse';
 import type { ChecklistItemResponse } from '$lib/types/ChecklistItemResponse';
 import type { ChangePasswordRequest } from '$lib/types/ChangePasswordRequest';
+import type { DeleteAccountRequest } from '$lib/types/DeleteAccountRequest';
 import type { ConnectedClientResponse } from '$lib/types/ConnectedClientResponse';
 import type { CreateCanvasArrowRequest } from '$lib/types/CreateCanvasArrowRequest';
 import type { CreateCanvasNoteRequest } from '$lib/types/CreateCanvasNoteRequest';
@@ -24,14 +25,21 @@ import type { DashboardResponse } from '$lib/types/DashboardResponse';
 import type { CreatePlannerRowRequest } from '$lib/types/CreatePlannerRowRequest';
 import type { CreatePlannerSectionRequest } from '$lib/types/CreatePlannerSectionRequest';
 import type { CreateTaskRequest } from '$lib/types/CreateTaskRequest';
+import type { DeleteTasksRequest } from '$lib/types/DeleteTasksRequest';
 import type { PlannerResponse } from '$lib/types/PlannerResponse';
 import type { PlannerRowResponse } from '$lib/types/PlannerRowResponse';
 import type { PlannerSectionResponse } from '$lib/types/PlannerSectionResponse';
+import type { TaskChange } from '$lib/types/TaskChange';
 import type { TaskResponse } from '$lib/types/TaskResponse';
 import type { UpdatePlannerRowRequest } from '$lib/types/UpdatePlannerRowRequest';
 import type { UpdatePlannerSectionRequest } from '$lib/types/UpdatePlannerSectionRequest';
 import type { UpdateTaskRequest } from '$lib/types/UpdateTaskRequest';
+import type { UpdateTasksRequest } from '$lib/types/UpdateTasksRequest';
 import type { EdgeResponse } from '$lib/types/EdgeResponse';
+import type { OnClash } from '$lib/types/OnClash';
+import type { ImportResult } from '$lib/types/ImportResult';
+import type { ImportPreview } from '$lib/types/ImportPreview';
+import type { ExportQuery } from '$lib/types/ExportQuery';
 import type { LoginRequest } from '$lib/types/LoginRequest';
 import type { McpInfoResponse } from '$lib/types/McpInfoResponse';
 import type { AccessTokenResponse } from '$lib/types/AccessTokenResponse';
@@ -56,7 +64,8 @@ export const authApi = {
 	logout: () => request<void>('POST', '/auth/logout'),
 	me: () => request<AuthUserView>('GET', '/auth/me'),
 	changePassword: (body: ChangePasswordRequest) =>
-		request<RefreshResponse>('POST', '/auth/password', body)
+		request<RefreshResponse>('POST', '/auth/password', body),
+	deleteAccount: (body: DeleteAccountRequest) => request<void>('POST', '/auth/delete-account', body)
 };
 
 export const nodesApi = {
@@ -107,7 +116,13 @@ export const tasksApi = {
 		request<TaskResponse>('POST', `/nodes/${nodeId}/tasks`, body),
 	update: (taskId: string, body: UpdateTaskRequest) =>
 		request<TaskResponse>('PATCH', `/tasks/${taskId}`, body),
-	remove: (taskId: string) => request<void>('DELETE', `/tasks/${taskId}`)
+	remove: (taskId: string) => request<void>('DELETE', `/tasks/${taskId}`),
+	/** Saves every change or, if one is rejected, none. */
+	updateMany: (tasks: TaskChange[]) =>
+		request<TaskResponse[]>('PATCH', '/tasks', { tasks } satisfies UpdateTasksRequest),
+	/** Deletes every task or, if one is missing, none. */
+	removeMany: (taskIds: string[]) =>
+		request<void>('POST', '/tasks/delete', { task_ids: taskIds } satisfies DeleteTasksRequest)
 };
 
 export const plannerApi = {
@@ -193,4 +208,16 @@ export const dashboardApi = {
 export const settingsApi = {
 	get: () => request<Settings>('GET', '/settings'),
 	patch: (changes: Partial<Settings>) => request<Settings>('PATCH', '/settings', changes)
+};
+
+// A file's contents pass through as they are: only the server reads them.
+export const transferApi = {
+	export: (include: ExportQuery) =>
+		request<unknown>(
+			'GET',
+			`/export?${new URLSearchParams(Object.entries(include).map(([part, on]) => [part, String(on)]))}`
+		),
+	preview: (file: unknown) => request<ImportPreview>('POST', '/import/preview', file),
+	import: (file: unknown, onClash?: OnClash) =>
+		request<ImportResult>('POST', `/import${queryString({ on_clash: onClash })}`, file)
 };

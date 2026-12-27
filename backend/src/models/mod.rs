@@ -13,6 +13,7 @@ pub mod planner;
 pub mod poke;
 pub mod settings;
 pub mod topic;
+pub mod transfer;
 pub mod user;
 
 use serde::{Deserialize, Deserializer};

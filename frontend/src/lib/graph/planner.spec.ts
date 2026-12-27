@@ -9,6 +9,8 @@ import {
 	nowX,
 	plannerGroups,
 	rowsSpan,
+	shiftTasks,
+	tasksBetween,
 	taskStatusAt,
 	unitAt,
 	type PlacedTask
@@ -52,7 +54,7 @@ describe('row placement', () => {
 		expect(fitsInRow(tasks, 'r', -1, 1)).toBe(false);
 	});
 	it('ignores the task being moved', () => {
-		expect(fitsInRow(tasks, 'r', 1, 4, 'a')).toBe(true);
+		expect(fitsInRow(tasks, 'r', 1, 4, ['a'])).toBe(true);
 	});
 	it('appends after the last task of a row', () => {
 		expect(nextFreeStart(tasks, 'r')).toBe(8);
@@ -98,5 +100,52 @@ describe('nextDefaultTitle', () => {
 		expect(nextDefaultTitle([], 'Row')).toBe('Row 1');
 		expect(nextDefaultTitle(['Row 1', 'Row 4'], 'Row')).toBe('Row 5');
 		expect(nextDefaultTitle(['Main', 'Side'], 'Row')).toBe('Row 3');
+	});
+});
+
+describe('tasksBetween', () => {
+	const rowIds = ['r1', 'r2', 'r3'];
+	const first = placed('first', 'r1', 2, 2);
+	const last = placed('last', 'r2', 6, 2);
+	const tasks = [
+		first,
+		last,
+		placed('early', 'r1', 0, 2),
+		placed('reaching in', 'r2', 0, 3),
+		placed('late', 'r1', 8, 1),
+		placed('other row', 'r3', 4, 1)
+	];
+	const ids = (found: PlacedTask[]) => found.map((task) => task.id);
+
+	it('takes every task touching the block, in either direction', () => {
+		const expected = ['first', 'last', 'reaching in'];
+		expect(ids(tasksBetween(tasks, rowIds, first, last))).toEqual(expected);
+		expect(ids(tasksBetween(tasks, rowIds, last, first))).toEqual(expected);
+	});
+	it('is just the task itself when both ends are the same', () => {
+		expect(ids(tasksBetween(tasks, rowIds, first, first))).toEqual(['first']);
+	});
+});
+
+describe('shiftTasks', () => {
+	const rowIds = ['r1', 'r2', 'r3'];
+	const group = [placed('a', 'r1', 2, 2), placed('b', 'r2', 5, 1)];
+	const spots = (moved: PlacedTask[]) => moved.map((task) => [task.row_id, task.start_unit]);
+
+	it('moves every task by the same rows and units', () => {
+		expect(spots(shiftTasks(group, rowIds, 1, 3))).toEqual([
+			['r2', 5],
+			['r3', 8]
+		]);
+	});
+	it('keeps its shape at the edges of the chart', () => {
+		expect(spots(shiftTasks(group, rowIds, 5, -9))).toEqual([
+			['r2', 0],
+			['r3', 3]
+		]);
+		expect(spots(shiftTasks(group, rowIds, -2, 0))).toEqual([
+			['r1', 2],
+			['r2', 5]
+		]);
 	});
 });

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE nodes n SET\n            canvas_x = r.canvas_x, canvas_y = r.canvas_y,\n            canvas_width = r.canvas_width, canvas_height = r.canvas_height,\n            sort_order = r.sort_order\n        FROM jsonb_to_recordset($2) AS r(node_id uuid, canvas_x double precision,\n            canvas_y double precision, canvas_width double precision,\n            canvas_height double precision, sort_order integer)\n        WHERE n.id = r.node_id AND n.user_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "15c62622890c5051afd6a4757726e4e0a44e8e084fa5d0c2c71635615db070e7"
+}

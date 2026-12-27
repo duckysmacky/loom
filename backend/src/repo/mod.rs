@@ -14,4 +14,5 @@ pub mod refresh_tokens;
 pub mod settings;
 pub mod staleness;
 pub mod topics;
+pub mod transfer;
 pub mod users;

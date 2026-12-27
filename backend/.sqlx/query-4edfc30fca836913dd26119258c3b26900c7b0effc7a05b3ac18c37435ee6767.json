@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO canvas_arrows (user_id, from_node_id, from_note_id, to_node_id, to_note_id,\n            from_side, to_side, created_at)\n        SELECT $1, r.from_node_id, r.from_note_id, r.to_node_id, r.to_note_id,\n            r.from_side, r.to_side, r.created_at\n        FROM jsonb_to_recordset($2) AS r(from_node_id uuid, from_note_id uuid, to_node_id uuid,\n            to_note_id uuid, from_side canvas_side, to_side canvas_side, created_at timestamptz)\n        WHERE NOT EXISTS (\n            SELECT 1 FROM canvas_arrows a\n            WHERE a.user_id = $1\n              AND a.from_node_id IS NOT DISTINCT FROM r.from_node_id\n              AND a.from_note_id IS NOT DISTINCT FROM r.from_note_id\n              AND a.to_node_id IS NOT DISTINCT FROM r.to_node_id\n              AND a.to_note_id IS NOT DISTINCT FROM r.to_note_id\n        )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4edfc30fca836913dd26119258c3b26900c7b0effc7a05b3ac18c37435ee6767"
+}

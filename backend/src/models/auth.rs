@@ -26,6 +26,13 @@ pub struct ChangePasswordRequest {
     pub new_password: String,
 }
 
+// No `Debug` either - plaintext password.
+#[derive(Deserialize, TS)]
+#[ts(export)]
+pub struct DeleteAccountRequest {
+    pub current_password: String,
+}
+
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct AuthUserView {

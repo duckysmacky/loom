@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO pokes (node_id, poked_at)\n            SELECT n.id, r.poked_at\n            FROM jsonb_to_recordset($2) AS r(node_id uuid, poked_at timestamptz)\n            JOIN nodes n ON n.id = r.node_id AND n.user_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "263acf8da10df5ddcf903d5fe5f7be47ac877ca665fd497f96a942dcef94356e"
+}

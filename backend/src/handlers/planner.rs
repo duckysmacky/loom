@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use axum::{Json, extract::State, http::StatusCode};
 use uuid::Uuid;
 
@@ -7,22 +9,25 @@ use super::validate_color;
 use crate::middleware::auth_user::AuthUser;
 use crate::models::node::{NodeKind, NodeStatus, UpdateNodeRequest};
 use crate::models::planner::{
-    CreatePlannerRowRequest, CreatePlannerSectionRequest, CreateTaskRequest, PlannerResponse,
-    PlannerRowResponse, PlannerSectionResponse, SetNowRequest, TaskResponse, TaskStatus,
-    UpdatePlannerRowRequest, UpdatePlannerSectionRequest, UpdateTaskRequest,
+    CreatePlannerRowRequest, CreatePlannerSectionRequest, CreateTaskRequest, DeleteTasksRequest,
+    PlannerResponse, PlannerRowResponse, PlannerSectionResponse, SetNowRequest, TaskChange,
+    TaskResponse, TaskStatus, UpdatePlannerRowRequest, UpdatePlannerSectionRequest,
+    UpdateTaskRequest, UpdateTasksRequest,
 };
 use crate::models::settings::Settings;
-use crate::repo::planner::{self, TaskFields};
+use crate::repo::planner::{self, TaskFields, UpdateTasksOutcome};
 use crate::repo::{nodes, pokes, settings, staleness};
 use crate::state::AppState;
 
 const MAX_TITLE_CHARS: usize = 200;
-const MAX_DESCRIPTION_CHARS: usize = 10_000;
-const MAX_DURATION: i32 = 1_000;
+pub(crate) const MAX_DESCRIPTION_CHARS: usize = 10_000;
+pub(crate) const MAX_DURATION: i32 = 1_000;
 pub(crate) const MAX_UNIT: i32 = 10_000;
 
 const AUTO_STATUS_LOCKED: &str =
     "a placed task's status follows the Now line while auto status is on";
+
+const TASKS_OVERLAP: &str = "task overlaps another task in this row";
 
 /// What a planner write did to tasks, fed to the node automations.
 #[derive(Default)]
@@ -107,7 +112,7 @@ async fn reread(state: &AppState, user_id: Uuid, task_id: Uuid) -> Result<TaskRe
         .ok_or(ApiError::NotFound)
 }
 
-fn clean_title(title: &str) -> Result<&str, ApiError> {
+pub(crate) fn clean_title(title: &str) -> Result<&str, ApiError> {
     let title = title.trim();
     if title.is_empty() {
         return Err(ApiError::InvalidInput("title must not be empty"));
@@ -132,11 +137,11 @@ async fn check_task_node(state: &AppState, user_id: Uuid, node_id: Uuid) -> Resu
 }
 
 /// Shared checks for a task's final field values (create or merged update).
+/// Overlaps are left to the caller: they depend on what else is being written.
 async fn validate_task(
     state: &AppState,
     user_id: Uuid,
     fields: &TaskFields<'_>,
-    task_id: Option<Uuid>,
 ) -> Result<(), ApiError> {
     if fields.description.chars().count() > MAX_DESCRIPTION_CHARS {
         return Err(ApiError::InvalidInput("description is too long"));
@@ -159,13 +164,6 @@ async fn validate_task(
             }
             if !planner::row_owned(user_id, &state.pool, row_id).await? {
                 return Err(ApiError::NotFound);
-            }
-            if planner::row_has_overlap(&state.pool, row_id, start, fields.duration, task_id)
-                .await?
-            {
-                return Err(ApiError::InvalidInput(
-                    "task overlaps another task in this row",
-                ));
             }
         }
         _ => {
@@ -216,7 +214,12 @@ pub async fn create_task(
     if settings.planner_auto_status && fields.row_id.is_some() && request.status.is_some() {
         return Err(ApiError::InvalidInput(AUTO_STATUS_LOCKED));
     }
-    validate_task(&state, user_id, &fields, None).await?;
+    validate_task(&state, user_id, &fields).await?;
+    if let (Some(row_id), Some(start)) = (fields.row_id, fields.start_unit)
+        && planner::row_has_overlap(&state.pool, row_id, start, fields.duration, None).await?
+    {
+        return Err(ApiError::InvalidInput(TASKS_OVERLAP));
+    }
     let task = planner::create_task(user_id, &state.pool, &fields)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -231,61 +234,121 @@ pub async fn create_task(
     ))
 }
 
+/// Merges each change into its task and saves them all, or none if any is
+/// rejected. The automations run once, on the final state.
+async fn apply_task_changes(
+    state: &AppState,
+    user_id: Uuid,
+    requests: &[TaskChange],
+) -> Result<Vec<TaskResponse>, ApiError> {
+    let mut seen = HashSet::new();
+    if !requests.iter().all(|request| seen.insert(request.id)) {
+        return Err(ApiError::InvalidInput("a task is listed more than once"));
+    }
+    let mut current = Vec::with_capacity(requests.len());
+    for request in requests {
+        current.push(
+            planner::get_task(user_id, &state.pool, request.id)
+                .await?
+                .ok_or(ApiError::NotFound)?,
+        );
+    }
+
+    let settings = settings::get(user_id, &state.pool).await?;
+    let mut updates = Vec::with_capacity(requests.len());
+    for (TaskChange { id, changes }, task) in requests.iter().zip(&current) {
+        if let Some(node_id) = changes.node_id
+            && node_id != task.node_id
+        {
+            check_task_node(state, user_id, node_id).await?;
+        }
+        let fields = TaskFields {
+            node_id: changes.node_id.unwrap_or(task.node_id),
+            title: match &changes.title {
+                Some(title) => clean_title(title)?,
+                None => &task.title,
+            },
+            description: changes
+                .description
+                .as_deref()
+                .map_or(task.description.as_str(), str::trim),
+            color: match &changes.color {
+                Some(color) => color.as_deref(),
+                None => task.color.as_deref(),
+            },
+            status: changes.status.unwrap_or(task.status),
+            duration: changes.duration.unwrap_or(task.duration),
+            row_id: changes.row_id.unwrap_or(task.row_id),
+            start_unit: changes.start_unit.unwrap_or(task.start_unit),
+        };
+        if settings.planner_auto_status && fields.row_id.is_some() && fields.status != task.status {
+            return Err(ApiError::InvalidInput(AUTO_STATUS_LOCKED));
+        }
+        validate_task(state, user_id, &fields).await?;
+        updates.push((*id, fields));
+    }
+
+    let updated = match planner::update_tasks(user_id, &state.pool, &updates).await? {
+        UpdateTasksOutcome::Updated(tasks) => tasks,
+        UpdateTasksOutcome::NotFound => return Err(ApiError::NotFound),
+        UpdateTasksOutcome::Overlap => return Err(ApiError::InvalidInput(TASKS_OVERLAP)),
+    };
+    let mut changes = PlannerChanges::default();
+    for (task, before) in updated.iter().zip(&current) {
+        if task.status != before.status {
+            changes.status_changed(task.node_id, task.status);
+        }
+        if task.node_id != before.node_id {
+            changes.nodes.extend([before.node_id, task.node_id]);
+        }
+    }
+    after_planner_change(state, user_id, changes).await?;
+
+    let mut tasks = Vec::with_capacity(updated.len());
+    for task in &updated {
+        tasks.push(reread(state, user_id, task.id).await?);
+    }
+    Ok(tasks)
+}
+
 pub async fn update_task(
     State(state): State<AppState>,
     AuthUser { user_id }: AuthUser,
-    ApiPath(task_id): ApiPath<Uuid>,
-    ApiJson(request): ApiJson<UpdateTaskRequest>,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(changes): ApiJson<UpdateTaskRequest>,
 ) -> Result<Json<TaskResponse>, ApiError> {
-    let current = planner::get_task(user_id, &state.pool, task_id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    if let Some(node_id) = request.node_id
-        && node_id != current.node_id
-    {
-        check_task_node(&state, user_id, node_id).await?;
-    }
-    let fields = TaskFields {
-        node_id: request.node_id.unwrap_or(current.node_id),
-        title: match &request.title {
-            Some(title) => clean_title(title)?,
-            None => &current.title,
-        },
-        description: request
-            .description
-            .as_deref()
-            .map_or(current.description.as_str(), str::trim),
-        color: match &request.color {
-            Some(color) => color.as_deref(),
-            None => current.color.as_deref(),
-        },
-        status: request.status.unwrap_or(current.status),
-        duration: request.duration.unwrap_or(current.duration),
-        row_id: request.row_id.unwrap_or(current.row_id),
-        start_unit: request.start_unit.unwrap_or(current.start_unit),
-    };
-    let settings = settings::get(user_id, &state.pool).await?;
-    if settings.planner_auto_status
-        && fields.row_id.is_some()
-        && request
-            .status
-            .is_some_and(|status| status != current.status)
-    {
-        return Err(ApiError::InvalidInput(AUTO_STATUS_LOCKED));
-    }
-    validate_task(&state, user_id, &fields, Some(task_id)).await?;
-    let task = planner::update_task(user_id, &state.pool, task_id, &fields)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let mut tasks = apply_task_changes(&state, user_id, &[TaskChange { id, changes }]).await?;
+    tasks.pop().map(Json).ok_or(ApiError::NotFound)
+}
+
+pub async fn update_tasks(
+    State(state): State<AppState>,
+    AuthUser { user_id }: AuthUser,
+    ApiJson(request): ApiJson<UpdateTasksRequest>,
+) -> Result<Json<Vec<TaskResponse>>, ApiError> {
+    Ok(Json(
+        apply_task_changes(&state, user_id, &request.tasks).await?,
+    ))
+}
+
+async fn remove_tasks(
+    state: &AppState,
+    user_id: Uuid,
+    task_ids: &[Uuid],
+) -> Result<StatusCode, ApiError> {
+    // The tasks left may now all be completed (or none in progress).
     let mut changes = PlannerChanges::default();
-    if task.status != current.status {
-        changes.status_changed(task.node_id, task.status);
+    for task_id in task_ids {
+        let task = planner::get_task(user_id, &state.pool, *task_id)
+            .await?
+            .ok_or(ApiError::NotFound)?;
+        changes.nodes.push(task.node_id);
     }
-    if task.node_id != current.node_id {
-        changes.nodes.extend([current.node_id, task.node_id]);
+    if !planner::delete_tasks(user_id, &state.pool, task_ids).await? {
+        return Err(ApiError::NotFound);
     }
-    after_planner_change(&state, user_id, changes).await?;
-    Ok(Json(reread(&state, user_id, task_id).await?))
+    after_planner_change(state, user_id, changes).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn delete_task(
@@ -293,19 +356,15 @@ pub async fn delete_task(
     AuthUser { user_id }: AuthUser,
     ApiPath(task_id): ApiPath<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    let task = planner::get_task(user_id, &state.pool, task_id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    if !planner::delete_task(user_id, &state.pool, task_id).await? {
-        return Err(ApiError::NotFound);
-    }
-    // The tasks left may now all be completed (or none in progress).
-    let changes = PlannerChanges {
-        nodes: vec![task.node_id],
-        completed: Vec::new(),
-    };
-    after_planner_change(&state, user_id, changes).await?;
-    Ok(StatusCode::NO_CONTENT)
+    remove_tasks(&state, user_id, &[task_id]).await
+}
+
+pub async fn delete_tasks(
+    State(state): State<AppState>,
+    AuthUser { user_id }: AuthUser,
+    ApiJson(request): ApiJson<DeleteTasksRequest>,
+) -> Result<StatusCode, ApiError> {
+    remove_tasks(&state, user_id, &request.task_ids).await
 }
 
 pub async fn set_now(

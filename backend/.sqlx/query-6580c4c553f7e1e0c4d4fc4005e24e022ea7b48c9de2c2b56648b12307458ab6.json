@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM edges e USING nodes n\n         WHERE n.id = e.from_node_id AND n.user_id = $1 AND n.id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6580c4c553f7e1e0c4d4fc4005e24e022ea7b48c9de2c2b56648b12307458ab6"
+}

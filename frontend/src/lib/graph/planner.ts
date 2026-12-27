@@ -38,23 +38,58 @@ export const unitAt = (x: number, unitWidth: number) => Math.max(0, Math.floor(x
 /** The Now line sits in the middle of its unit. */
 export const nowX = (nowUnit: number, unitWidth: number) => (nowUnit + 0.5) * unitWidth;
 
-/** Whether `start .. start + duration` is free in a row (ignoring one task, the one being moved). */
+/** Whether `start .. start + duration` is free in a row (ignoring the tasks being moved). */
 export function fitsInRow(
 	tasks: TaskResponse[],
 	rowId: string,
 	start: number,
 	duration: number,
-	ignoreId: string | null = null
+	ignoreIds: string[] = []
 ): boolean {
 	if (start < 0) return false;
 	return !tasks.some(
 		(task) =>
 			isPlaced(task) &&
 			task.row_id === rowId &&
-			task.id !== ignoreId &&
+			!ignoreIds.includes(task.id) &&
 			task.start_unit < start + duration &&
 			taskEnd(task) > start
 	);
+}
+
+/** The tasks touching the block of rows and units spanned by two tasks (Shift-click range). */
+export function tasksBetween(
+	tasks: PlacedTask[],
+	rowIds: string[],
+	anchor: PlacedTask,
+	target: PlacedTask
+): PlacedTask[] {
+	const anchorRow = rowIds.indexOf(anchor.row_id);
+	const targetRow = rowIds.indexOf(target.row_id);
+	const inside = rowIds.slice(Math.min(anchorRow, targetRow), Math.max(anchorRow, targetRow) + 1);
+	const start = Math.min(anchor.start_unit, target.start_unit);
+	const end = Math.max(taskEnd(anchor), taskEnd(target));
+	return tasks.filter(
+		(task) => inside.includes(task.row_id) && task.start_unit < end && taskEnd(task) > start
+	);
+}
+
+/** Moves tasks as one block, stopped at unit 0 and at the first and last of `rowIds`. */
+export function shiftTasks(
+	group: PlacedTask[],
+	rowIds: string[],
+	rowDelta: number,
+	unitDelta: number
+): PlacedTask[] {
+	const indexes = group.map((task) => rowIds.indexOf(task.row_id));
+	const units = Math.max(unitDelta, -Math.min(...group.map((task) => task.start_unit)));
+	const down = Math.min(rowDelta, rowIds.length - 1 - Math.max(...indexes));
+	const steps = Math.max(down, -Math.min(...indexes));
+	return group.map((task, index) => ({
+		...task,
+		row_id: rowIds[indexes[index] + steps],
+		start_unit: task.start_unit + units
+	}));
 }
 
 /** The first unit after a row's last task (0 for an empty row). */

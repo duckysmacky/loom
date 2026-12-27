@@ -530,3 +530,42 @@ async fn oauth_tokens_act_as_the_approving_user(pool: PgPool) {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(response["result"]["isError"], json!(true));
 }
+
+#[sqlx::test]
+async fn deleting_the_account_kills_mcp_access(pool: PgPool) {
+    let app = app(pool);
+    let (jwt, client_id, tokens) = connected_user(&app, "deleted@example.com").await;
+    let access = tokens["access_token"].as_str().unwrap();
+    let pending_code = approve(&app, &jwt, &client_id).await;
+    let (status, created) = send(
+        &app,
+        req("POST", "/api/tokens", json!({"name": "agent"}), Some(&jwt)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let personal = created["raw_token"].as_str().unwrap();
+    assert_eq!(mcp_status(&app, access).await, StatusCode::OK);
+    assert_eq!(mcp_status(&app, personal).await, StatusCode::OK);
+
+    let body = json!({"current_password": "password123"});
+    let (status, _) = send(
+        &app,
+        req("POST", "/api/auth/delete-account", body, Some(&jwt)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    assert_eq!(mcp_status(&app, access).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(mcp_status(&app, personal).await, StatusCode::UNAUTHORIZED);
+    let (status, _) = token_request(
+        &app,
+        &[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", tokens["refresh_token"].as_str().unwrap()),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = exchange(&app, &client_id, &pending_code, VERIFIER).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
