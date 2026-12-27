@@ -1,0 +1,4 @@
+interface:
+  display_name: "Loom"
+  short_description: "Read and update projects, studies, and ideas in Loom"
+  default_prompt: "Use $loom to review my graph and plan what to work on next."
