@@ -413,76 +413,130 @@ Enable the server above first. Replace `https://loom.example.com` with your
 instance URL. Plugins include both MCP configuration and the `loom` skill.
 
 <details>
-<summary>Claude app (Web, Desktop and Mobile)</summary>
+<summary>Claude app (desktop and web)</summary>
 
-**Plugin (recommended)**
+**Plugin (recommended)** - adds the server and the `loom` skill. The skill also
+works in the mobile app.
 
-Install the bundled plugin, which adds the server and the `loom` skill 
-(domain model, tool guide, learning-path recipe).
+1. Open **Customize** in the left sidebar and go to the **Plugins** tab. If the
+   sidebar shows **Plugins** instead, select it.
+2. Click **Add**, then **Add marketplace**.
+3. Choose **Add from a repository** and enter
+   `duckysmacky/duckysmacky-plugin-marketplace`.
+4. Back in the **Plugins** tab, open **Discover**, select `loom` from the
+   **Duckysmacky** marketplace and click **Add**.
+5. Enter your instance URL (`https://loom.example.com`) as **Loom URL**. If
+   Claude does not ask for it, open the plugin's settings, fill in the field and
+   save.
+6. Open **Customize**, then **Connectors**, find `loom` and click **Connect**.
+7. Sign in to Loom if asked, check the app name and click **Approve**.
 
-1. Customize -> Plugins -> Add -> Add marketplace -> Add from a repository
--> Paste `github.com/duckysmacky/duckysmacky-plugin-marketplace` - this will add my personal skills
-marketplace
-2. Customize -> Plugins -> Search for `loom` in the search bar and install it
-3. Connectors -> Yours -> Find `loom` in the list and press "connect"
-4. Claude opens Loom's consent page (sign in first if asked) - check the app
-name and click "approve"
+**Custom connector** - use this instead if you only want the server, or if the
+plugin's `loom` connector does not appear.
 
-**Custom connector**
+1. Open **Customize**, then **Connectors**.
+2. Click **Add**, then **Add custom connector**, and enter
+   `https://loom.example.com/mcp`. Leave the OAuth fields empty: Claude
+   registers itself.
+3. Find `loom` in the list, click **Connect**, sign in and click **Approve**.
 
-1. Settings -> Connectors -> Add custom connector -> Enter
-`https://loom.example.com/mcp`. Leave the OAuth fields empty - Claude
-registers itself
-2. Connectors -> Yours -> Find `loom` in the list and press "connect"
-3. Claude opens Loom's consent page (sign in first if asked) - check the app
-name and click "approve"
+On Team and Enterprise plans an owner adds the connector under
+**Organization settings > Connectors** first.
 
 </details>
 
 <details>
 <summary>Claude Code</summary>
 
-Install the plugin from your terminal:
-
 ```sh
 claude plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace
-claude plugin install loom@duckysmacky     # asks for your Loom URL
+claude plugin install loom@duckysmacky --config loom_url=https://loom.example.com
 ```
 
-Then start a new session, run `/mcp`, pick `loom`, and authenticate in the browser.
+Then start a new session, run `/mcp`, pick `loom` and authenticate in the
+browser.
 
 </details>
 
 <details>
 <summary>Codex</summary>
 
-Install the plugin from your terminal:
+1. Install the plugin:
 
-```sh
-codex plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace
-codex plugin add loom@duckysmacky --json
-```
+   ```sh
+   codex plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace
+   codex plugin add loom@duckysmacky
+   ```
 
-Then start a new session, run `/mcp`, pick `loom`, and authenticate in the browser.
+2. The plugin ships a placeholder URL. Override it with your instance's. This is
+   saved in `~/.codex/config.toml` and survives plugin updates:
+
+   ```sh
+   codex mcp add loom --url https://loom.example.com/mcp
+   ```
+
+3. If the sign-in page did not open by itself, run `codex mcp login loom`.
+4. Approve the connection, then start a new session.
 
 </details>
 
 <details>
-<summary>ChatGPT Desktop</summary>
+<summary>ChatGPT desktop app</summary>
 
-For ChatGPT Desktop with marketplace plugin support (Work or Codex):
+1. Add the marketplace from a terminal (needs the Codex CLI):
 
-1. Add the shared marketplace with
-   `codex plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace`.
-2. Restart ChatGPT Desktop. Open the **Plugins Directory**, select the
-   **Duckysmacky** marketplace source, and install `loom`.
-3. In the installed plugin's `codex.mcp.json`, set your instance's MCP URL
-   as described under **Codex**. Restart the app to load the changed URL.
-4. Connect the bundled MCP server, sign in to Loom and approve access.
+   ```sh
+   codex plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace
+   ```
 
-Marketplace availability varies by client surface; see
-[OpenAI's plugin instructions](https://developers.openai.com/plugins/build/plugins).
-Plugin updates can replace your configured URL.
+2. Restart the ChatGPT desktop app.
+3. Select **ChatGPT**, choose **Work**, and open **Plugins**.
+4. Select the **Duckysmacky** marketplace and install `loom`.
+5. The plugin ships a placeholder URL. Open **Settings**, then **MCP servers**,
+   and add a server named `loom` of type **Streamable HTTP** with URL
+   `https://loom.example.com/mcp`. Save and restart the app.
+6. In the same list, click **Authenticate** next to `loom`, sign in to Loom and
+   approve.
+7. Start a new chat to use the plugin.
+
+</details>
+
+<details>
+<summary>Antigravity</summary>
+
+1. Install the plugin. This installs **only the skill**, not the MCP server:
+
+   ```sh
+   agy plugin install https://github.com/duckysmacky/loom/tree/master/agent-plugin
+   ```
+
+2. Add the server:
+
+   ```sh
+   agy mcp add loom https://loom.example.com/mcp
+   ```
+
+   Or add it to `~/.gemini/config/mcp_config.json` by hand:
+
+   ```json
+   {
+     "mcpServers": {
+       "loom": {
+         "serverUrl": "https://loom.example.com/mcp"
+       }
+     }
+   }
+   ```
+
+3. Start `agy`, run `/mcp`, select `loom`, choose **Authenticate** and approve
+   in the browser. Paste the code back into the terminal if asked.
+
+To use a personal access token instead of OAuth (**Settings > Connections** in
+Loom):
+
+```sh
+agy mcp add --header "Authorization: Bearer loom_..." loom https://loom.example.com/mcp
+```
 
 </details>
 
