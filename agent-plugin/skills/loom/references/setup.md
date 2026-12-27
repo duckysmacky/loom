@@ -24,31 +24,62 @@ The project README covers the reverse-proxy (nginx) settings in full.
 
 ## Client side
 
-Pick one of these.
+Pick one of these. Replace `https://loom.example.com` with your instance URL.
 
-- **Claude (claude.ai, Desktop, Cowork): custom connector.**
-  1. Go to Settings → Connectors → Add custom connector and paste `https://loom.example.com/mcp`.
-  2. Claude opens Loom's sign-in and consent page. Sign in and choose **Approve**.
-  3. To use this skill there too, zip the `skills/loom` folder and upload it in Claude's skill
-     settings.
+- **Claude app (desktop and web): plugin.** Adds the server and this skill.
+  1. Open **Customize**, then the **Plugins** tab (or **Plugins** in the sidebar).
+  2. Click **Add** > **Add marketplace** > **Add from a repository** and enter
+     `duckysmacky/duckysmacky-plugin-marketplace`.
+  3. Open **Discover**, select `loom` from the **Duckysmacky** marketplace and click **Add**.
+  4. Enter the instance URL as **Loom URL**. If Claude does not ask, open the plugin's
+     settings, fill in the field and save.
+  5. Open **Customize** > **Connectors**, find `loom`, click **Connect**, sign in and
+     **Approve**.
+- **Claude app: custom connector only.**
+  1. Open **Customize** > **Connectors** > **Add** > **Add custom connector** and enter
+     `https://loom.example.com/mcp`. Leave the OAuth fields empty. On Team and Enterprise
+     plans an owner adds it under **Organization settings > Connectors** first.
+  2. Click **Connect**, sign in to Loom and **Approve**.
+  3. To get this skill too, turn on **Code execution and file creation** in
+     **Settings > Capabilities**, zip the `skills/loom` folder, then open
+     **Customize** > **Skills** > **Add** > **Upload skill**.
 - **Claude Code: this plugin.**
-  1. Install the plugin and enter the Loom URL when asked.
-  2. Run `/mcp`, pick `loom` and authenticate. A browser opens the same consent page.
+  1. Run `claude plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace`.
+  2. Run `claude plugin install loom@duckysmacky --config loom_url=https://loom.example.com`.
+  3. In a new session, run `/mcp`, pick `loom` and authenticate.
 - **Claude Code: manual setup with OAuth.**
   1. Run `claude mcp add --transport http loom https://loom.example.com/mcp`.
   2. Run `/mcp` to sign in.
 - **Claude Code: manual setup with a token** (headless machines, CI).
-  1. Create a token in Settings → Connections. Choose **Read & write** if the agent should edit
+  1. Create a token in Settings > Connections. Choose **Read & write** if the agent should edit
      (read-only tokens can only use the read tools).
   2. Run
      `claude mcp add --transport http loom https://loom.example.com/mcp --header "Authorization: Bearer loom_..."`.
-- **Codex or ChatGPT Desktop: bundled plugin.**
+- **Codex: bundled plugin.**
   1. Run `codex plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace`.
-  2. Run `codex plugin add loom@duckysmacky --json`, or install `loom` from the
-     Duckysmacky marketplace in ChatGPT Desktop's Plugins Directory.
-  3. Set your instance URL in the installed plugin's `codex.mcp.json` (the CLI install
-     result reports `installedPath`). Plugin updates can replace this URL.
-  4. Restart your client, connect the bundled MCP server and approve OAuth access.
+  2. Run `codex plugin add loom@duckysmacky`.
+  3. Run `codex mcp add loom --url https://loom.example.com/mcp`. This overrides the plugin's
+     placeholder URL and survives plugin updates.
+  4. If the sign-in page did not open, run `codex mcp login loom`. Approve, then start a new
+     session.
+- **ChatGPT desktop app: bundled plugin.**
+  1. Run `codex plugin marketplace add duckysmacky/duckysmacky-plugin-marketplace` and restart
+     the app.
+  2. Select **ChatGPT**, choose **Work**, open **Plugins** and install `loom` from the
+     **Duckysmacky** marketplace.
+  3. Open **Settings** > **MCP servers** and add a **Streamable HTTP** server named `loom` with
+     URL `https://loom.example.com/mcp`. Save and restart the app.
+  4. Click **Authenticate** next to `loom`, sign in and approve. Start a new chat.
+- **Antigravity.**
+  1. Run `agy plugin install https://github.com/duckysmacky/loom/tree/master/agent-plugin`.
+     This installs only the skill.
+  2. Run `agy mcp add loom https://loom.example.com/mcp`, or add
+     `"loom": {"serverUrl": "https://loom.example.com/mcp"}` under `mcpServers` in
+     `~/.gemini/config/mcp_config.json`.
+  3. Start `agy`, run `/mcp`, select `loom`, choose **Authenticate** and approve. Paste the code
+     back into the terminal if asked.
+  4. For a token instead of OAuth, run
+     `agy mcp add --header "Authorization: Bearer loom_..." loom https://loom.example.com/mcp`.
 - **Other agents: install this skill separately.**
   1. Run `npx skills add duckysmacky/loom --skill loom` and select your agent.
      Add `--global` for all projects.

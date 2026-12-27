@@ -2,7 +2,7 @@
   "name": "loom",
   "displayName": "Loom",
   "version": "1.6.0",
-  "description": "Connect Claude to your self-hosted Loom graph of projects, studies and ideas: read it, plan learning paths, create and update nodes, and log progress.",
+  "description": "Connect your agent to your self-hosted Loom graph of projects, studies and ideas: read it, plan learning paths, create and update nodes, and log progress.",
   "author": {
     "name": "duckysmacky",
     "url": "https://github.com/duckysmacky"
